@@ -1,0 +1,9 @@
+node_modules/
+out/
+dist/
+vendor/
+*.log
+winzips/
+THIRD-PARTY-LICENSES.txt
+
+.claude/worktrees/

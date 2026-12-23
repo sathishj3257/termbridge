@@ -1,0 +1,45 @@
+appId: local.termbridge.app
+productName: TermBridge
+# Shown in the exe's Properties > Details and in Windows' installed-apps list. (Not a signature:
+# SmartScreen's "unknown publisher" warning only goes away with a code-signing certificate.)
+copyright: Copyright © 2026 Sathish J
+directories:
+  output: dist
+files:
+  - out/**/*
+  - package.json
+# No native modules are required; skip the rebuild so packaging works without Visual Studio.
+npmRebuild: false
+# `npm run vendor:x` copies an installed VcXsrv here so the installer carries its own X server.
+extraResources:
+  - from: vendor/vcxsrv
+    to: vcxsrv
+  # Built from native/rdphost by scripts/build-rdphost.cjs: shows RDP sessions over the window.
+  - from: vendor/rdphost
+    to: rdphost
+  # Built from native/ptyhost by scripts/build-ptyhost.cjs: runs the shells of local terminal tabs in a Windows pseudo-console (no native Node module).
+  - from: vendor/ptyhost
+    to: ptyhost
+  # Built from native/serialhost by scripts/build-serialhost.cjs: opens the COM ports of serial tabs and lists them (no native Node module).
+  - from: vendor/serialhost
+    to: serialhost
+# Next to the exe (installer, zip and portable alike): the licence of TermBridge, and the licences of what it contains (made by scripts/third-party-licenses.cjs).
+extraFiles:
+  - from: LICENSE.md
+    to: LICENSE.md
+  - from: THIRD-PARTY-LICENSES.txt
+    to: THIRD-PARTY-LICENSES.txt
+win:
+  target:
+    - nsis
+    - portable
+    - zip
+  # Names the zip (nsis and portable set their own): unpacked once, so it starts much faster than the portable exe.
+  artifactName: ${productName}-${version}-win.${ext}
+nsis:
+  artifactName: ${productName} Setup ${version}.${ext}
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+portable:
+  artifactName: ${productName}-${version}-portable.exe

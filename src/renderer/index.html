@@ -1,0 +1,848 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' ws:"
+    />
+    <title>TermBridge</title>
+  </head>
+  <body>
+    <div id="app">
+      <aside id="sidebar">
+        <header>
+          <span>Hosts</span>
+          <span class="row">
+            <button id="add-host" title="Add a host">+ New</button>
+            <button id="add-folder" class="tool" title="New folder" aria-label="New folder">
+              <svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.8 4.2c0-.6.4-1 1-1h3l1.4 1.6h6c.6 0 1 .4 1 1v6c0 .6-.4 1-1 1H2.8c-.6 0-1-.4-1-1z"/><path d="M8 7.2v3.6M6.2 9h3.6"/></svg>
+            </button>
+            <button id="hide-hosts" class="tool" title="Hide the host list (Ctrl+Shift+B)" aria-label="Hide the host list">
+              <svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.5 3.5 5 8l4.5 4.5"/></svg>
+            </button>
+          </span>
+        </header>
+        <input id="host-filter" type="search" placeholder="Filter hosts, or user@host to connect" aria-label="Filter hosts, or type an address to connect" />
+        <p id="quick-hint" hidden></p>
+        <ul id="hosts"></ul>
+        <p id="no-hosts" hidden>No saved hosts yet. Use “+ New” to add one.</p>
+        <footer>
+          <div id="x-status" title="X11 display server"></div>
+          <div class="row">
+            <button id="vault-export" title="Save hosts and passwords to an encrypted file">Export</button>
+            <button id="vault-import" title="Load hosts and passwords from an encrypted file">Import</button>
+          </div>
+          <button id="profiles-open" title="Named user names and passwords that several hosts can share">Password profiles…</button>
+          <button id="putty-import" title="Copy every saved SSH session from PuTTY on this PC">
+            Import PuTTY sessions
+          </button>
+          <button id="moba-import" title="Copy SSH, RDP and VNC sessions from MobaXterm (its settings file, or an exported .mxtsessions file). Passwords are not copied.">
+            Import MobaXterm sessions
+          </button>
+          <button id="mrng-import" title="Copy SSH, RDP, VNC and Telnet connections from mRemoteNG (its confCons.xml, or an XML export). Saved passwords only if you tick the box.">
+            Import mRemoteNG connections
+          </button>
+          <div id="notice"></div>
+        </footer>
+      </aside>
+      <div id="hosts-edge"></div>
+      <div id="toast" role="status"></div>
+      <div id="record-saved" class="record-saved" role="status" hidden>
+        <span id="record-saved-text"></span>
+        <button type="button" id="record-saved-show" class="primary">Show in folder</button>
+        <button type="button" id="record-saved-open">Open</button>
+        <button type="button" id="record-saved-x" class="tool" title="Dismiss" aria-label="Dismiss">&times;</button>
+      </div>
+      <main>
+        <div id="tabbar">
+          <button id="toggle-hosts" class="tool" title="Show or hide the host list (Ctrl+Shift+B)" aria-label="Show or hide the host list">
+            <svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="12" height="10" rx="1.5"/><path d="M6 3v10"/></svg>
+          </button>
+          <div id="tabs"></div>
+          <button id="timer-chip" class="tool" type="button" hidden aria-label="Timers"></button>
+          <div id="tools">
+            <button id="new-local" class="tool" title="New local terminal: PowerShell, Command Prompt, Git Bash, WSL (Ctrl+Shift+T opens the default shell)" aria-label="New local terminal">
+              <svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg>
+              <span class="tl">New tab</span>
+            </button>
+            <button id="split" class="tool" title="Split view" aria-label="Split view">
+              <svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="12" height="10" rx="1.5"/><path d="M8 3v10M2 8h12"/></svg>
+              <span class="tl">Split</span>
+            </button>
+            <button id="timers" class="tool" title="Timers" aria-label="Timers">
+              <svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="9.2" r="4.9"/><path d="M8 9.2V6.4M6.3 1.8h3.4M12.2 4.2l1-1"/></svg>
+              <span class="tl">Timers</span>
+            </button>
+            <button id="snippets" class="tool" title="Snippets" aria-label="Snippets">
+              <svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="2.5" width="11" height="11" rx="1.5"/><path d="M5.2 6h5.6M5.2 8.5h5.6M5.2 11h3.2"/></svg>
+              <span class="tl">Snippets</span>
+            </button>
+            <button id="multi" class="tool" title="Type in several tabs (Ctrl+Shift+M)" aria-label="Type in several tabs">
+              <svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="1.5" y="2.5" width="9" height="7" rx="1.2"/><rect x="5.5" y="6.5" width="9" height="7" rx="1.2"/><path d="M8 9.2l1.6 1.2L8 11.6"/></svg>
+              <span class="tl">Multi</span>
+            </button>
+            <button id="record" class="tool" title="Record this tab as a video (Ctrl+Alt+R)" aria-label="Record this tab as a video">
+              <svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="5.4"/><circle class="rec-dot" cx="8" cy="8" r="2.4" fill="currentColor" stroke="none"/></svg>
+              <span class="tl" id="record-label">Record</span>
+            </button>
+            <button id="toggle-files" class="tool" title="Show or hide the remote file panel (Ctrl+Shift+F)" aria-label="Remote files">
+              <svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.8 4.2c0-.6.4-1 1-1h3l1.4 1.6h6c.6 0 1 .4 1 1v6c0 .6-.4 1-1 1H2.8c-.6 0-1-.4-1-1z"/><path d="M1.8 7.4h12.4"/></svg>
+              <span class="tl">Files</span>
+            </button>
+            <button id="font-smaller" class="tool" title="Smaller text (Ctrl+Shift+Minus)" aria-label="Smaller text"><span class="glyph" aria-hidden="true">A&minus;</span><span class="tl">Smaller</span></button>
+            <button id="font-larger" class="tool" title="Larger text (Ctrl+Shift+Plus)" aria-label="Larger text"><span class="glyph" aria-hidden="true">A+</span><span class="tl">Bigger</span></button>
+            <button id="fullscreen" class="tool" title="Full screen" aria-label="Full screen">
+              <svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 6V2.5H6M10 2.5h3.5V6M13.5 10v3.5H10M6 13.5H2.5V10"/></svg>
+              <span class="tl">Full screen</span>
+            </button>
+            <button id="open-settings" class="tool" title="Settings" aria-label="Settings">
+              <svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="2.2"/><path d="M8 1.8v1.7M8 12.5v1.7M1.8 8h1.7M12.5 8h1.7M3.6 3.6l1.2 1.2M11.2 11.2l1.2 1.2M12.4 3.6l-1.2 1.2M4.8 11.2l-1.2 1.2"/></svg>
+              <span class="tl">Settings</span>
+            </button>
+          </div>
+        </div>
+        <div id="restore-bar" role="status" hidden>
+          <span id="restore-text"></span>
+          <button type="button" id="restore-yes" class="primary">Reopen</button>
+          <button type="button" id="restore-no">No</button>
+          <button type="button" id="restore-x" class="tool" title="Same as No" aria-label="Dismiss">&times;</button>
+        </div>
+        <div id="multi-bar" role="status" hidden>
+          <span id="multi-text"></span>
+          <button type="button" id="multi-stop">Stop</button>
+        </div>
+        <div id="update-bar" role="status" hidden>
+          <span id="update-text"></span>
+          <button type="button" id="update-notes">What's new</button>
+          <button type="button" id="update-download" class="primary">Download</button>
+          <button type="button" id="update-skip">Skip this version</button>
+          <button type="button" id="update-x" class="tool" title="Dismiss" aria-label="Dismiss">&times;</button>
+        </div>
+        <div id="terms">
+          <div id="empty">
+            <h1>TermBridge</h1>
+            <p>Double-click a host to open a session.</p>
+            <table>
+              <tr><td>Select text</td><td>copies it (hold <kbd>Shift</kbd> if the remote app uses the mouse)</td></tr>
+              <tr><td><kbd>Alt</kbd> + drag</td><td>column selection, e.g. inside a split screen region</td></tr>
+              <tr><td>Right-click</td><td>menu: copy, paste, copy all output, reset terminal, send signal, snippets, text size, full screen, settings, about</td></tr>
+              <tr><td><kbd>Shift</kbd>+<kbd>Insert</kbd>, <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>V</kbd></td><td>paste</td></tr>
+              <tr><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>+</kbd> / <kbd>&minus;</kbd> / <kbd>0</kbd>, <kbd>Ctrl</kbd>+wheel</td><td>larger / smaller / default text</td></tr>
+              <tr><td><kbd>Ctrl</kbd>+click on a link</td><td>opens it in your browser; sign-in links that return to localhost are forwarded automatically</td></tr>
+              <tr id="help-fullscreen"><td><kbd id="help-fullscreen-key">F11</kbd></td><td>full screen (the key can be changed in Settings)</td></tr>
+              <tr><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>B</kbd></td><td>show or hide the host list</td></tr>
+              <tr><td><kbd>Ctrl</kbd>+<kbd>Tab</kbd> / <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Tab</kbd></td><td>next / previous tab</td></tr>
+              <tr><td>Split view button</td><td>show 2, 3 or 4 sessions at once; click a pane to focus it, click a tab to put it in the focused pane</td></tr>
+              <tr><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Arrow</kbd></td><td>move focus to the next pane in split view</td></tr>
+              <tr><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>F</kbd></td><td>show or hide the remote file panel (SFTP)</td></tr>
+              <tr><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd></td><td>find in the terminal: <kbd>Enter</kbd> next, <kbd>Shift</kbd>+<kbd>Enter</kbd> previous, <kbd>Esc</kbd> closes</td></tr>
+              <tr><td><kbd>Ctrl</kbd>+<kbd>K</kbd>, <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>P</kbd></td><td>command palette: type a few letters of a host (<code>lab db</code> finds <code>Lab/Build &rsaquo; db-server-01</code>), an open tab (also in other windows), a snippet, a macro, a local shell or a command such as Split view, Rename tab or Settings; <kbd>Enter</kbd> runs it, <kbd>Esc</kbd> closes. Typing <code>user@host</code> offers to connect. Things you use often come first. Settings can give <kbd>Ctrl</kbd>+<kbd>K</kbd> back to the terminal (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>P</kbd> always works). The Snippets button opens the snippet menu</td></tr>
+              <tr><td>Check for updates</td><td>Settings, the palette or the right-click menu: asks GitHub whether a newer version exists (once a day by itself unless you turn that off in Settings). A bar offers What's new, Download (opens the release page in your browser) and Skip this version. Nothing is downloaded or installed by TermBridge</td></tr>
+              <tr><td>Timers button</td><td>stopwatches (time spent on an issue), countdowns (25m, 1h30m, 90s, or a clock time such as 17:30) and Pomodoros, each with a description. They ring with a notification, a beep, a flashing taskbar button and a small pop-up box on top of other windows (Dismiss, Snooze or start the next Pomodoro phase there; Settings → Timesheet can turn the box off). While TermBridge is closed they stand still, except a countdown to a clock time. The time of stopwatches and Pomodoro work is written to a weekly timesheet file (Documents\TermBridge timesheets; the folder is under Settings → Timesheet): Add entry in the panel logs a meeting, Week summary adds the week up, and a reminder shows the summary on Friday afternoon</td></tr>
+              <tr><td><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>R</kbd></td><td>start or stop recording the current tab as a video (any tab: VNC, RDP, SSH, local, Telnet, COM). Saved as an MP4 in Videos\TermBridge Recordings (Settings → Video recording); the red timer shows in the tab and on the toolbar. While a Remote Desktop (RDP) window has the keyboard, use the toolbar button or the tab's menu instead</td></tr>
+              <tr><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>R</kbd></td><td>start or stop recording a macro in the current SSH terminal: everything you type, passwords included, is captured and stored encrypted; replay it from the snippets menu (Macros). Typing in the tab stops a replay</td></tr>
+              <tr><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>M</kbd></td><td>type in several tabs at once (the toolbar button does the same): every SSH tab in this window gets a checkbox, all ticked; what you type or paste in a ticked tab goes to all the ticked tabs, and an unticked tab keeps its own input. Tabs opened meanwhile start unticked. Snippets and macros are not copied. Stop (in the bar) or the shortcut again turns it off</td></tr>
+              <tr><td>Run after login</td><td>in a host's editor (SSH): lines typed into the shell on every connect, once the prompt has appeared, one command per line. Typing in the tab first cancels the rest. Don't put passwords there; it is saved as plain text</td></tr>
+              <tr><td>Panel colours</td><td>Settings → Panel colours: a background for the host list and another for the file panels, each with “Same as the window”; the text, lines and hover colours follow the background. A host that has its own terminal colours, or a tab with Tab colours, paints its own file panel instead</td></tr>
+              <tr><td>Current tab highlight</td><td>Settings → Tabs: Subtle (a thin line), Bold (a 3 px bar on top, a tinted tab, bold title, the other tabs dimmed; the default) or Strong (the whole tab filled), with an automatic colour from the colour scheme or one you pick. In split view the focused pane gets a 2 px outline (can be turned off). A host’s colour stripe on its tab stays visible in every mode</td></tr>
+              <tr><td>Colours for one tab</td><td>right-click the tab (or the terminal), then Tab colours…: the same colours dialog for just this open tab, with “Use the host’s colours” ticked until you change it. The tab shows a small coloured mark; it follows the tab to another window, Duplicate tab copies it, and the last-session restore keeps it. Reset tab colours takes it off. Order: tab colours, then the host’s colours, then the global ones</td></tr>
+              <tr><td>Rename a tab</td><td>right-click the tab, then Rename tab…; an empty name goes back to the default. A host's editor has a Tab title (default for all its tabs; empty = the host name). The tab's tooltip still shows the host and address</td></tr>
+              <tr><td>Resize the panes</td><td>drag the right edge of the host list (at least 160 px, at most half the window), the right edge of the file panel (180 px up to 60 % of the pane; one width for every tab) and, in split view, the line between panes (each pane keeps at least 15 %). Double-click an edge to give it its default size back. The sizes are remembered, and the split sizes come back with the reopened tabs</td></tr>
+              <tr><td>Move a folder into another folder</td><td>drag a folder row in the host list onto another folder (it becomes a sub-folder there, with every host and sub-folder in it), or onto the empty part of the list for the top level; or right-click the folder, then Move to folder… A folder cannot go into itself or one of its own sub-folders. If the target already has a folder of the same name, the two are merged. Open or closed state, empty folders and open tabs follow the move</td></tr>
+              <tr><td>Telnet and COM port hosts</td><td>New host > Type "Telnet terminal" (sends the user name and password unencrypted: use it only on networks you trust) or "COM port (serial)" (speed, data bits, parity, stop bits, flow control; right-click the tab for Send Break, DTR and RTS). Type telnet://host or telnet://host:port in the host filter to connect without saving</td></tr>
+              <tr><td>Import MobaXterm sessions</td><td>the button under the host list reads MobaXterm's settings file (MobaXterm.ini in your AppData or Documents folder) or a file you choose (.ini, or an exported .mxtsessions). SSH, RDP and VNC sessions are copied with their name, address, port, user, folder and, for SSH, the key file and X11 flag; other kinds (Telnet, SFTP, serial, browser…) are skipped and counted. You can put everything in a folder named MobaXterm and skip sessions already saved. Passwords are never copied: each host asks the first time you connect</td></tr>
+              <tr><td>Import mRemoteNG connections</td><td>the button under the host list reads mRemoteNG's connections file (confCons.xml in your AppData folder) or a file you choose (a portable install's confCons.xml, or an XML export; CSV is not read). SSH, RDP (with domain), VNC and Telnet connections are copied with name, address, port, user and folders, inherited values included; other kinds (HTTP, Rlogin, RAW, PowerShell, external tools…) are skipped and counted. Descriptions, external tools and PuTTY settings are not copied. Saved passwords are copied only when you tick "Also import saved passwords" (off at first) and are then saved encrypted like any TermBridge password. If the file has its own master password you are asked for it</td></tr>
+              <tr><td>Move the host list and the file panel</td><td>drag the “Hosts” header of the host list, or the thin “Files” bar at the top of a file panel: two drop zones show at the left and right edge of the window (of the tab for the file panel); let go on one to dock there, anywhere else to make the panel float at that spot. Esc cancels the drag. The ⋮ button in the same header is the menu for it: Dock left, Dock right or Float. A floating panel sits over the window with a shadow: drag its header to move it, its bottom-right corner to resize it; it is kept inside the window. A floating file panel belongs to the active tab and shows that tab’s files. Over a remote desktop (RDP) a floating panel makes the desktop step aside while they overlap. The place is remembered (one for the host list, one for all file panels); Settings → Reset to defaults docks both on the left again</td></tr>
+              <tr><td>Sort the file panel</td><td>click Name, Size or Modified above the list; click again to reverse (the arrow shows the order). Folders stay above files. All tabs use the same order, which is remembered. A narrow panel hides Modified (under 300 px) and then Size (under 220 px); drag its edge to make it wider</td></tr>
+              <tr><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>W</kbd></td><td>close tab</td></tr>
+              <tr><td>Session logging</td><td>right-click a terminal, then Start logging…, to save its output to a text file (or tick “Log every session to a file” when editing a host); the folder and time stamps are under Settings → Logging</td></tr>
+              <tr><td>Event log</td><td>right-click, then Event log…: what TermBridge did (connections, forwards, errors), to look at when something goes wrong; no passwords or terminal text are ever recorded</td></tr>
+              <tr><td>Quick connect</td><td>type <code>user@host</code>, <code>host:port</code>, <code>vnc://host</code> or <code>rdp://DOMAIN\user@host</code> in the host filter and press <kbd>Enter</kbd>; right-click the tab, then Save as host…, to keep it</td></tr>
+              <tr><td>Local terminals</td><td>the + button in the tab bar (or <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>T</kbd> for the default shell, chosen in Settings) opens a shell on this PC in a tab: PowerShell 7 if installed, Windows PowerShell, Command Prompt, Git Bash and each WSL distribution. It works like an SSH tab (split view, moving to a window, find, snippets, macros, typing in several tabs, colours, logging, rename) but has no file panel or port forwarding. Choose “Local terminal” under “+ New” in the host list to save one with its start folder or your own program; closing the tab ends the shell and everything it started. When the shell ends the tab says so; press <kbd>Enter</kbd> to start it again</td></tr>
+              <tr><td>VNC and RDP hosts</td><td>choose the type under “+ New”; the remote desktop opens in a tab like any other session</td></tr>
+              <tr><td>Reopen last tabs</td><td>when TermBridge starts it asks, once, whether to reopen the tabs, windows and split layout of last time (Settings → Start-up can reopen them without asking, or never); they connect one after another, so passwords and host keys are asked one by one. Quick-connect tabs are not kept. To return to each tab's folder too, the shell must report it: see “File panel follows the terminal” below</td></tr>
+              <tr><td>File panel follows the terminal</td><td>on an SSH tab the file panel goes to the folder the shell is in, as you cd (the folder button in the panel's header turns it off or on for that tab; Settings → Session restore has the default). Once the prompt appears TermBridge asks the server for your login shell over a separate channel and, for bash and zsh only, types one hidden line that makes the shell report its folder after every command; other shells and devices get nothing. A host can turn this off in its editor (“Report the terminal folder automatically”). The panel keeps working when you browse by hand: it moves again when the shell reports a different folder. If you ssh on to another machine, following pauses until you are back. Right-click a folder (or the empty part of the list) → Go to this folder in the terminal sends a cd there. If the button is hollow the shell does not report its folder: turn the host option on, or add the line from Settings → Session restore to your shell's startup file</td></tr>
+              <tr><td>Terminal colours</td><td>Settings → Terminal colours…: pick a scheme (Dark, Black, Solarized dark, Light, Campbell, Tango dark, Dracula, Gruvbox dark, One Half Light, or one of your own), or set the background, foreground, cursor, selection and the 16 colours yourself; Save as scheme… keeps your set. The colours also colour the whole window: toolbar, host list, tabs, file panel and dialogs</td></tr>
+              <tr><td>Terminal font</td><td>Settings → Terminal font…: any monospace font installed on this PC, size, bold, ligatures, the character set of the server (UTF-8, ISO-8859-1, ISO-8859-15, Windows-1252) and a fixed number of columns and rows. Text zoom (<kbd>Ctrl</kbd>+wheel) changes the global size; a host with its own font keeps its size</td></tr>
+              <tr><td>Colours and font per host</td><td>in a host's editor (SSH), Terminal colours… and Terminal font… give that host its own look, shown in its terminal and its pane; untick “Use the global colours / font” to switch it back</td></tr>
+              <tr><td>Toolbar, icons and menus</td><td>Settings → Appearance: toolbar size (Small, Medium, Large), icon size (14 to 32 px) for the toolbar, tabs and host list, a name under each toolbar button, and the font size of the menus. They change as you pick; Cancel undoes it. When the window is narrow the toolbar moves below the tabs</td></tr>
+              <tr><td>Drag a host</td><td>onto a folder to move it there, or onto empty space in the list for the top level; right-click → Edit to choose its icon</td></tr>
+            </table>
+            <p class="dim">Every other key, including <kbd>Ctrl</kbd>+<kbd>A</kbd>, goes straight to the remote host. Function-key codes, colours and right-click behaviour are under Settings.</p>
+          </div>
+        </div>
+      </main>
+    </div>
+
+    <dialog id="host-dialog">
+      <form id="host-form" method="dialog">
+        <h2 id="host-dialog-title">New host</h2>
+        <label
+          >Type
+          <select name="protocol">
+            <option value="ssh">SSH terminal</option>
+            <option value="vnc">VNC remote desktop</option>
+            <option value="rdp">RDP remote desktop (Windows)</option>
+            <option value="local">Local terminal (this PC)</option>
+            <option value="telnet">Telnet terminal</option>
+            <option value="serial">COM port (serial)</option>
+          </select>
+        </label>
+        <div class="icon-field">
+          <span class="icon-label">Icon</span>
+          <div id="icon-choices" class="icon-choices" role="radiogroup" aria-label="Icon">
+            <label class="icon-opt auto" title="Automatic: the icon of the chosen type"
+              ><input type="radio" name="icon" value="" checked /><span class="auto-icon"></span><span class="auto-text">Automatic</span></label
+            >
+          </div>
+        </div>
+        <div class="icon-field">
+          <span class="icon-label">Colour</span>
+          <div id="color-choices" class="color-choices" role="radiogroup" aria-label="Colour">
+            <label class="color-opt none" title="None: the normal icon colour"><input type="radio" name="color" value="" checked /></label>
+          </div>
+        </div>
+        <label>Name <input name="name" placeholder="Shown in the list" /></label>
+        <label>Tab title <input name="tabTitle" maxlength="80" autocomplete="off" placeholder="" /></label>
+        <p class="dim small">Name shown on this host's tabs. Empty = the host name.</p>
+        <label>Folder <input name="folder" list="folder-list" autocomplete="off" placeholder="Optional, e.g. Lab/Build servers" /></label>
+        <datalist id="folder-list"></datalist>
+        <div class="row" data-proto="ssh vnc rdp telnet">
+          <label class="grow">Host <input name="host" required placeholder="server.example.com" /></label>
+          <label class="port">Port <input name="port" type="number" min="1" max="65535" value="22" required /></label>
+        </div>
+        <p id="telnet-warning" class="warn-note small" data-proto="telnet" role="note">Telnet sends your user name and password unencrypted.</p>
+        <div data-proto="serial">
+          <div class="row">
+            <label class="grow">COM port <input name="serialPort" list="serial-port-list" autocomplete="off" maxlength="8" placeholder="COM3" /></label>
+            <button type="button" id="serial-refresh" title="Look for COM ports again">Refresh</button>
+          </div>
+          <datalist id="serial-port-list"></datalist>
+          <p id="serial-port-hint" class="dim small">Pick a port found on this PC, or type its name (COM7).</p>
+          <div class="row">
+            <label class="grow">Speed (baud) <input name="serialBaud" list="serial-baud-list" autocomplete="off" inputmode="numeric" maxlength="8" value="115200" /></label>
+            <label>Data bits
+              <select name="serialDataBits"><option>5</option><option>6</option><option>7</option><option selected>8</option></select>
+            </label>
+          </div>
+          <datalist id="serial-baud-list"></datalist>
+          <div class="row">
+            <label class="grow">Parity
+              <select name="serialParity">
+                <option value="none">None</option>
+                <option value="odd">Odd</option>
+                <option value="even">Even</option>
+                <option value="mark">Mark</option>
+                <option value="space">Space</option>
+              </select>
+            </label>
+            <label class="grow">Stop bits
+              <select name="serialStopBits"><option value="1">1</option><option value="1.5">1.5</option><option value="2">2</option></select>
+            </label>
+          </div>
+          <label>Flow control
+            <select name="serialFlow">
+              <option value="none">None</option>
+              <option value="rtscts">RTS/CTS (hardware)</option>
+              <option value="xonxoff">XON/XOFF (software)</option>
+            </select>
+          </label>
+          <label>Enter sends
+            <select name="enterSerial">
+              <option value="cr">CR (carriage return)</option>
+              <option value="lf">LF (line feed)</option>
+              <option value="crlf">CR LF</option>
+            </select>
+          </label>
+          <label class="check"><input name="localEcho" type="checkbox" /> Local echo (show what you type; for devices that do not echo it)</label>
+        </div>
+        <label data-proto="telnet">Enter sends
+          <select name="enterTelnet">
+            <option value="crlf">CR LF (works with most devices)</option>
+            <option value="cr">CR only</option>
+            <option value="crnul">CR NUL (as RFC 854 writes it)</option>
+          </select>
+        </label>
+        <label data-proto="local"
+          >Shell
+          <select name="shell"></select>
+        </label>
+        <div id="shell-custom" hidden>
+          <label>Program <input name="shellPath" autocomplete="off" maxlength="1024" placeholder="C:\Tools\my-shell.exe" /></label>
+          <label>Arguments <input name="shellArgs" autocomplete="off" maxlength="2048" placeholder="Optional" /></label>
+        </div>
+        <label data-proto="local">Start folder <input name="startDir" autocomplete="off" maxlength="1024" placeholder="Empty: your home folder" /></label>
+        <label data-proto="ssh vnc rdp telnet"
+          >Sign in with
+          <select name="profileId"></select>
+        </label>
+        <p id="profile-hint" class="dim small" hidden></p>
+        <label data-proto="ssh vnc rdp telnet">User name <input name="username" autocomplete="off" placeholder="Leave blank to be asked" /></label>
+        <label data-proto="rdp">Domain <input name="domain" autocomplete="off" placeholder="Optional" /></label>
+        <label data-proto="ssh"
+          >Sign-in method
+          <select name="authType">
+            <option value="password">Password</option>
+            <option value="key">Private key file</option>
+            <option value="agent">OpenSSH agent</option>
+            <option value="pageant">Pageant (PuTTY agent)</option>
+          </select>
+        </label>
+        <label data-for="password"
+          >Password <input name="password" type="password" autocomplete="new-password"
+        /></label>
+        <div data-for="key">
+          <label>Private key file</label>
+          <div class="row">
+            <input name="keyPath" class="grow" placeholder="C:\Users\you\.ssh\id_ed25519" />
+            <button type="button" id="pick-key">Browse…</button>
+          </div>
+          <label>Key passphrase <input name="passphrase" type="password" autocomplete="new-password" /></label>
+        </div>
+        <label class="check" id="forget-row"
+          ><input name="forget" type="checkbox" /> Forget the saved password and passphrase</label
+        >
+        <label data-proto="ssh vnc rdp"
+          >Connect through (SSH jump host)
+          <select name="jumpHostId"></select>
+        </label>
+        <label class="check" data-proto="ssh"><input name="x11" type="checkbox" checked /> Show remote GUI apps (X11 forwarding)</label>
+        <label class="check" data-proto="ssh local telnet serial"><input name="logSessions" type="checkbox" /> Log every session to a file</label>
+        <label data-proto="ssh local telnet serial"
+          >Run after login
+          <textarea name="loginCommand" class="login-command" rows="3" maxlength="4096" spellcheck="false" autocomplete="off" placeholder="Optional, e.g. cd /srv/app"></textarea>
+        </label>
+        <p class="dim small" data-proto="ssh local telnet serial">Typed into the shell once the prompt appears, on every connect. One command per line. Don't put passwords here.</p>
+        <label data-proto="ssh"
+          >Report the terminal folder automatically
+          <select name="reportFolder">
+            <option value="">Use the Settings default</option>
+            <option value="on">Yes (bash and zsh)</option>
+            <option value="off">No</option>
+          </select>
+        </label>
+        <div data-proto="ssh local telnet serial">
+          <span class="field-label">Terminal look</span>
+          <div class="row">
+            <button type="button" id="host-colors-open">Terminal colours…</button>
+            <button type="button" id="host-font-open">Terminal font…</button>
+          </div>
+          <p id="host-look-summary" class="dim small"></p>
+        </div>
+        <p id="host-error" class="error"></p>
+        <div class="row end">
+          <button type="button" id="host-cancel">Cancel</button>
+          <button type="submit" class="primary">Save</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="profiles-dialog">
+      <h2>Password profiles</h2>
+      <p class="dim small">A profile is a user name and password that any number of hosts can sign in with. Change it once and every host that uses it follows. For VNC, leave the user name empty.</p>
+      <ul id="pf-list" class="pf-list" aria-label="Password profiles"></ul>
+      <p id="pf-empty" class="dim small" hidden>No profiles yet. Use New to make one.</p>
+      <p id="pf-status" class="dim small" role="status"></p>
+      <div class="row end">
+        <button type="button" id="pf-new">New</button>
+        <button type="button" id="pf-edit">Edit</button>
+        <button type="button" id="pf-delete">Delete</button>
+        <span class="grow"></span>
+        <button type="button" id="pf-close" class="primary">Close</button>
+      </div>
+    </dialog>
+
+    <dialog id="profile-edit-dialog">
+      <form id="profile-form" method="dialog">
+        <h2 id="profile-edit-title">New password profile</h2>
+        <label>Name <input name="name" required maxlength="60" autocomplete="off" placeholder="e.g. Lab servers" /></label>
+        <label>User name <input name="username" autocomplete="off" placeholder="Optional" /></label>
+        <p class="dim small">Leave the user name empty for VNC, or when each host keeps its own.</p>
+        <label>Password <input name="password" type="password" autocomplete="new-password" /></label>
+        <label class="check" id="profile-clear-row" hidden><input name="clear" type="checkbox" /> Clear the saved password</label>
+        <p id="profile-error" class="error"></p>
+        <div class="row end">
+          <button type="button" id="profile-cancel">Cancel</button>
+          <button type="submit" class="primary">Save</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="colors-dialog" class="look-dialog">
+      <form id="colors-form" method="dialog">
+        <h2 id="colors-title">Terminal colours</h2>
+        <label class="check" id="col-global-row"><input id="col-global" type="checkbox" /> <span id="col-global-text">Use the global colours</span></label>
+        <fieldset id="col-fields">
+          <div class="field">
+            <span class="field-label">Scheme</span>
+            <div class="row">
+              <select id="col-scheme" class="grow" aria-label="Colour scheme"></select>
+              <button type="button" id="col-save">Save as scheme…</button>
+              <button type="button" id="col-delete">Delete scheme</button>
+            </div>
+          </div>
+          <h3>Basic colours</h3>
+          <div class="row swatch-row">
+            <label class="swatch-label">Background <input id="col-background" type="color" /></label>
+            <label class="swatch-label">Foreground <input id="col-foreground" type="color" /></label>
+            <label class="swatch-label">Selection <input id="col-selection" type="color" /></label>
+          </div>
+          <h3>Cursor</h3>
+          <div class="row swatch-row">
+            <label class="swatch-label">Colour <input id="col-cursor" type="color" /></label>
+            <label class="grow">Type
+              <select id="col-cursor-style">
+                <option value="block">Block</option>
+                <option value="underline">Underline</option>
+                <option value="bar">Bar</option>
+              </select>
+            </label>
+            <label class="check blink"><input id="col-blink" type="checkbox" /> Blinking</label>
+          </div>
+          <h3>Terminal colours</h3>
+          <div id="col-ansi" class="ansi-row" role="group" aria-label="The 16 terminal colours"></div>
+          <label class="check"><input id="col-bold-bright" type="checkbox" /> Show bold font as brighter colour</label>
+        </fieldset>
+        <div id="col-preview" class="look-preview" aria-label="Preview"></div>
+        <p id="col-note" class="error"></p>
+        <div class="row end">
+          <button type="button" id="col-cancel">Cancel</button>
+          <button type="submit" class="primary" id="col-ok">OK</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="font-dialog" class="look-dialog">
+      <form id="font-form" method="dialog">
+        <h2 id="font-title">Terminal font</h2>
+        <label class="check" id="fnt-global-row"><input id="fnt-global" type="checkbox" /> Use the global font</label>
+        <fieldset id="fnt-fields">
+          <div class="row">
+            <label class="grow">Font
+              <select id="fnt-family"></select>
+            </label>
+            <label class="port">Size <input id="fnt-size" type="number" min="8" max="40" /></label>
+          </div>
+          <p id="fnt-source" class="dim small"></p>
+          <label class="check"><input id="fnt-bold" type="checkbox" /> Bold</label>
+          <label class="check"><input id="fnt-bold-bright" type="checkbox" /> Show bold font as brighter colour</label>
+          <label class="check"><input id="fnt-ligatures" type="checkbox" /> Ligatures (for fonts that have them, such as Cascadia Code)</label>
+          <label>Term charset
+            <select id="fnt-charset"></select>
+          </label>
+          <label class="check"><input id="fnt-fixed" type="checkbox" /> Force fixed rows / columns</label>
+          <div class="row fixed-row">
+            <label class="port">Columns <input id="fnt-cols" type="number" min="20" max="500" /></label>
+            <label class="port">Rows <input id="fnt-rows" type="number" min="5" max="200" /></label>
+          </div>
+        </fieldset>
+        <div id="fnt-preview" class="look-preview font-preview" aria-label="Preview"></div>
+        <p id="fnt-note" class="dim small"></p>
+        <div class="row end">
+          <button type="button" id="fnt-cancel">Cancel</button>
+          <button type="submit" class="primary" id="fnt-ok">OK</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="settings-dialog">
+      <form id="settings-form" method="dialog">
+        <h2>Settings</h2>
+        <h3>Appearance</h3>
+        <p id="look-summary" class="dim small" role="status"></p>
+        <div class="row">
+          <button type="button" id="colors-open">Terminal colours…</button>
+          <button type="button" id="font-open">Terminal font…</button>
+        </div>
+        <p class="dim small">The colours also colour the whole window. A host can have its own colours and font in its editor.</p>
+        <div class="field">
+          <span class="field-label">Panel colours</span>
+          <div class="row panel-row">
+            <label class="check"><input id="hosts-bg-same" type="checkbox" /> Host list: same as the window</label>
+            <input id="hosts-bg" type="color" aria-label="Host list background" />
+          </div>
+          <div class="row panel-row">
+            <label class="check"><input id="files-bg-same" type="checkbox" /> File panel: same as the window</label>
+            <input id="files-bg" type="color" aria-label="File panel background" />
+          </div>
+          <p class="dim small">The text and lines of a panel follow its background. A host with its own terminal colours, or a tab with its own colours, keeps painting its own file panel.</p>
+        </div>
+        <div class="row bar-size">
+          <label>Toolbar size
+            <select name="toolbarSize">
+              <option value="small">Small</option>
+              <option value="medium">Medium</option>
+              <option value="large">Large</option>
+            </select>
+          </label>
+          <label>Icon size
+            <select name="iconSize">
+              <option value="14">14 px</option>
+              <option value="16">16 px</option>
+              <option value="20">20 px</option>
+              <option value="24">24 px</option>
+              <option value="32">32 px</option>
+            </select>
+          </label>
+          <label>Menu font size <input name="menuFont" type="number" min="11" max="20" step="1" /></label>
+        </div>
+        <label class="check"><input name="toolbarLabels" type="checkbox" /> Show a name under each toolbar button</label>
+        <p class="dim small">Toolbar, tab bar, host list and menus change as you pick. Cancel undoes everything changed since Settings was opened.</p>
+        <label>Scrollback lines <input name="scrollback" type="number" min="0" max="1000000" step="1000" /></label>
+
+        <h3>Tabs</h3>
+        <label>Current tab highlight
+          <select name="tabHighlight">
+            <option value="subtle">Subtle (a thin line on top)</option>
+            <option value="bold">Bold (a bar on top, a tinted tab, bold title, the other tabs dimmed)</option>
+            <option value="strong">Strong (the whole tab filled with the highlight colour)</option>
+          </select>
+        </label>
+        <div class="row panel-row">
+          <label class="check"><input id="hl-auto" type="checkbox" /> Highlight colour: automatic (from the colour scheme)</label>
+          <input id="hl-color" type="color" aria-label="Highlight colour" />
+        </div>
+        <label class="check"><input name="paneOutline" type="checkbox" /> Outline the focused pane in split view</label>
+        <p class="dim small">A host's colour stripe on its tab stays visible in every mode. The highlight and the outline are also used in detached windows.</p>
+
+        <h3>Start-up</h3>
+        <label>When TermBridge starts
+          <select name="restoreTabs">
+            <option value="ask">Ask to reopen last tabs</option>
+            <option value="always">Reopen them</option>
+            <option value="never">Don't reopen</option>
+          </select>
+        </label>
+
+        <h3>Session restore</h3>
+        <label class="check"><input name="followTerminal" type="checkbox" /> File panel follows the terminal folder</label>
+        <label class="check"><input name="reportFolder" type="checkbox" /> Report the terminal folder automatically (SSH hosts; a host can choose for itself)</label>
+        <p class="dim small">When it is on, TermBridge asks the server for the login shell once the prompt is up and, for bash and zsh only, types one hidden line that makes the shell report its folder after every command. That folder is used by the file panel and to reopen tabs where you left off. Other shells and devices are left alone.</p>
+        <div class="field">
+          <p class="dim small">Or set it up yourself. For bash add this to ~/.bashrc:</p>
+          <pre id="osc7-line" class="ts-text" tabindex="0" aria-label="Line to add to .bashrc"></pre>
+          <div class="row">
+            <span id="osc7-copied" class="dim small grow" role="status"></span>
+            <button type="button" id="osc7-copy">Copy</button>
+          </div>
+        </div>
+
+        <h3>Local terminals</h3>
+        <label>Default shell (Ctrl+Shift+T)
+          <select name="localShell"></select>
+        </label>
+        <p class="dim small">The shell the new-tab shortcut opens. The + button in the tab bar lists every shell found on this PC.</p>
+
+        <h3>Mouse</h3>
+        <label>Right-click
+          <select name="rightClick">
+            <option value="menu">Opens the menu</option>
+            <option value="paste">Pastes (Ctrl+right-click opens the menu)</option>
+          </select>
+        </label>
+        <label class="check"><input name="copyOnSelect" type="checkbox" /> Copy text as soon as it is selected</label>
+        <label class="check"
+          ><input name="remoteCopy" type="checkbox" /> Let remote programs copy to this PC's clipboard (Claude Code,
+          tmux, vim with OSC 52)</label
+        >
+
+        <h3>Keyboard</h3>
+        <label>Function keys
+          <select name="functionKeys">
+            <option value="xterm">Xterm (modern)</option>
+            <option value="tilde">ESC[n~ (PuTTY default)</option>
+            <option value="linux">Linux</option>
+            <option value="xtermr6">Xterm R6</option>
+            <option value="vt100+">VT100+</option>
+            <option value="sco">SCO</option>
+          </select>
+        </label>
+        <div class="row">
+          <label class="grow">Home and End
+            <select name="homeEnd">
+              <option value="xterm">Xterm</option>
+              <option value="standard">Standard (ESC[1~, ESC[4~)</option>
+              <option value="rxvt">rxvt</option>
+            </select>
+          </label>
+          <label class="grow">Backspace sends
+            <select name="backspace">
+              <option value="del">Control-? (127)</option>
+              <option value="bs">Control-H</option>
+            </select>
+          </label>
+        </div>
+
+        <label class="check"><input name="paletteKey" type="checkbox" /> Ctrl+K opens the command palette (off: Ctrl+K goes to the terminal; Ctrl+Shift+P always opens it)</label>
+
+        <h3>Full screen</h3>
+        <div class="field">
+          <span class="field-label">Shortcut</span>
+          <div class="row">
+            <input id="fs-key" class="grow" readonly placeholder="None" title="Click, then press the keys to use" />
+            <button type="button" id="fs-key-none" title="No shortcut: the key goes to the remote host">None</button>
+            <button type="button" id="fs-key-default" title="Back to F11">F11</button>
+          </div>
+          <p id="fs-key-note" class="dim small">Click the box and press the keys to use. That key no longer reaches the remote host.</p>
+        </div>
+        <label class="check"><input name="fullScreenHideTabs" type="checkbox" /> Hide the tab bar in full screen</label>
+
+        <h3>Logging</h3>
+        <div class="field">
+          <span class="field-label">Log folder</span>
+          <div class="row">
+            <input name="logFolder" class="grow" autocomplete="off" spellcheck="false" placeholder="Documents\TermBridge logs" />
+            <button type="button" id="log-folder-browse">Browse…</button>
+          </div>
+        </div>
+        <label class="check"><input name="logTimestamps" type="checkbox" /> Add a time stamp to each line</label>
+
+        <h3>Video recording</h3>
+        <div class="field">
+          <span class="field-label">Recordings folder</span>
+          <div class="row">
+            <input name="recordFolder" class="grow" autocomplete="off" spellcheck="false" placeholder="Videos\TermBridge Recordings" />
+            <button type="button" id="record-folder-browse">Browse…</button>
+            <button type="button" id="record-folder-open">Open</button>
+          </div>
+          <p class="dim small">Right-click a tab and choose Record video… (or press Ctrl+Alt+R). The video is saved here when you stop, as an MP4 file (WebM if this PC cannot make MP4). No sound is recorded.</p>
+        </div>
+        <div class="row">
+          <label class="grow">Quality
+            <select name="recordQuality">
+              <option value="low">Low (small file, up to about 18 MB a minute)</option>
+              <option value="medium">Medium (up to about 36 MB a minute)</option>
+              <option value="high">High (sharp, up to about 70 MB a minute)</option>
+              <option value="best">Best (sharpest, up to about 130 MB a minute)</option>
+            </select>
+          </label>
+          <label class="grow">Frames per second
+            <select name="recordFps">
+              <option value="10">10</option>
+              <option value="15">15</option>
+              <option value="30">30</option>
+            </select>
+          </label>
+          <label class="grow">Stop after
+            <select name="recordLimit">
+              <option value="0">No limit</option>
+              <option value="15">15 minutes</option>
+              <option value="30">30 minutes</option>
+              <option value="60">1 hour</option>
+              <option value="120">2 hours</option>
+              <option value="240">4 hours</option>
+            </select>
+          </label>
+        </div>
+        <p class="dim small">Sizes are the most a minute of video takes for a 1920 x 1080 screen at 15 frames a second. A screen that mostly stands still takes a fraction of that; a larger screen takes more. Small text stays readable from Medium up.</p>
+
+        <h3>Timesheet</h3>
+        <div class="field">
+          <span class="field-label">Timesheet folder</span>
+          <div class="row">
+            <input name="timesheetFolder" class="grow" autocomplete="off" spellcheck="false" placeholder="Documents\TermBridge timesheets" />
+            <button type="button" id="ts-folder-browse">Browse…</button>
+            <button type="button" id="ts-folder-open">Open</button>
+          </div>
+          <p class="dim small">Timers and added entries are written here, one text file per week.</p>
+        </div>
+        <label class="check"><input name="timesheetReminder" type="checkbox" /> Timesheet reminder: show the week summary</label>
+        <div class="row">
+          <label class="grow">Day
+            <select name="timesheetDay">
+              <option value="1">Monday</option>
+              <option value="2">Tuesday</option>
+              <option value="3">Wednesday</option>
+              <option value="4">Thursday</option>
+              <option value="5">Friday</option>
+              <option value="6">Saturday</option>
+              <option value="7">Sunday</option>
+            </select>
+          </label>
+          <label class="grow">Time <input name="timesheetTime" type="time" /></label>
+        </div>
+        <label class="check"><input name="timerPopup" type="checkbox" /> Show a pop-up box when a timer ends</label>
+
+        <h3>Updates</h3>
+        <label class="check"><input name="updateCheck" type="checkbox" /> Check for updates automatically (at most once a day; nothing is downloaded)</label>
+        <div class="row">
+          <button type="button" id="update-now">Check for updates now</button>
+        </div>
+        <p id="update-status" class="dim small" role="status"></p>
+
+        <h3>Remote files</h3>
+        <div class="field">
+          <span class="field-label">Editor for remote files</span>
+          <div class="row">
+            <input name="editorPath" class="grow" autocomplete="off" spellcheck="false" placeholder="Windows default app for the file type" title="Full path of a program (.exe). Empty opens files in the Windows default app" />
+            <button type="button" id="editor-browse">Browse…</button>
+          </div>
+          <p class="dim small">Used by Edit locally in the file panel. Empty = the Windows default app.</p>
+        </div>
+
+        <div class="row end">
+          <button type="button" id="settings-reset">Reset to defaults</button>
+          <button type="button" id="settings-about">About TermBridge</button>
+          <span class="grow"></span>
+          <button type="button" id="settings-cancel">Cancel</button>
+          <button type="submit" class="primary">Done</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="snippets-dialog">
+      <h2>Snippets</h2>
+      <div class="sn-body">
+        <ul id="sn-list" class="sn-list" aria-label="Snippets"></ul>
+        <div class="sn-editor">
+          <label>Name <input id="sn-name" autocomplete="off" placeholder="Shown in the menu" /></label>
+          <label>Command <textarea id="sn-text" rows="7" spellcheck="false" placeholder="Each line is typed and sent with Enter"></textarea></label>
+          <label class="check"><input id="sn-enter" type="checkbox" checked /> Press Enter after the command</label>
+          <label>Use with <select id="sn-host"></select></label>
+        </div>
+      </div>
+      <h3 class="mc-title">Macros</h3>
+      <ul id="mc-list" class="mc-list" aria-label="Macros"></ul>
+      <p id="mc-empty" class="dim small">No macros yet. Right-click a terminal, then Start recording macro (or press Ctrl+Shift+R), to make one. Macros are kept encrypted; only the name and size are shown here.</p>
+      <p id="sn-status" class="dim small" role="status"></p>
+      <div class="row end">
+        <button type="button" id="sn-new">New</button>
+        <button type="button" id="sn-delete">Delete</button>
+        <span class="grow"></span>
+        <button type="button" id="sn-close">Close</button>
+        <button type="button" id="sn-save" class="primary">Save</button>
+      </div>
+    </dialog>
+
+    <dialog id="timers-dialog">
+      <h2>Timers</h2>
+      <ul id="tm-list" class="tm-list" aria-label="Timers"></ul>
+      <p id="tm-empty" class="dim small">No timers yet. Add one below.</p>
+      <div class="tm-add">
+        <label>Description <input id="tm-desc" autofocus autocomplete="off" maxlength="200" placeholder="e.g. JIRA-123 login fails" /></label>
+        <label>Countdown <input id="tm-count" autocomplete="off" placeholder="25m, 1h30m, 90s, 45 or 17:30" /></label>
+        <details class="tm-lengths-add">
+          <summary>Pomodoro lengths</summary>
+          <div class="row">
+            <label>Work <input id="tm-work" autocomplete="off" placeholder="25m" /></label>
+            <label>Break <input id="tm-break" autocomplete="off" placeholder="5m" /></label>
+            <label>Long break <input id="tm-long" autocomplete="off" placeholder="15m" /></label>
+          </div>
+        </details>
+        <div class="row">
+          <button type="button" id="tm-new-stopwatch">New stopwatch</button>
+          <button type="button" id="tm-new-countdown">New countdown</button>
+          <button type="button" id="tm-new-pomodoro">New Pomodoro</button>
+        </div>
+        <p id="tm-error" class="tm-error small" role="alert"></p>
+      </div>
+      <div class="ts-box">
+        <details id="ts-entry">
+          <summary>Add entry (work done without a timer)</summary>
+          <div class="row">
+            <label>Date <input id="ts-date" type="date" /></label>
+            <label>Start <input id="ts-start" autocomplete="off" placeholder="09:00" /></label>
+            <label>End <input id="ts-end" autocomplete="off" placeholder="10:30" /></label>
+            <label>or Length <input id="ts-length" autocomplete="off" placeholder="1h or 45m" /></label>
+          </div>
+          <label>Description <input id="ts-desc" autocomplete="off" maxlength="200" placeholder="e.g. Weekly call" /></label>
+          <div class="row">
+            <button type="button" id="ts-add">Add entry</button>
+          </div>
+          <p id="ts-entry-msg" class="small" role="status"></p>
+        </details>
+        <div class="row ts-week">
+          <label>Week
+            <select id="ts-week">
+              <option value="this">This week</option>
+              <option value="last">Last week</option>
+            </select>
+          </label>
+          <button type="button" id="ts-summary">Week summary</button>
+          <button type="button" id="ts-folder">Open timesheet folder</button>
+        </div>
+        <div id="ts-result" hidden>
+          <pre id="ts-text" class="ts-text" tabindex="0"></pre>
+          <div class="row">
+            <span id="ts-saved" class="dim small grow"></span>
+            <button type="button" id="ts-copy">Copy</button>
+            <button type="button" id="ts-open">Open folder</button>
+          </div>
+        </div>
+        <p id="ts-error" class="tm-error small" role="alert"></p>
+      </div>
+      <div class="row end">
+        <button type="button" id="tm-close" class="primary">Close</button>
+      </div>
+    </dialog>
+
+    <dialog id="events-dialog">
+      <h2>Event log</h2>
+      <div class="row">
+        <input id="ev-filter" type="search" class="grow" autocomplete="off" placeholder="Filter" aria-label="Filter events" />
+        <select id="ev-level" aria-label="Level">
+          <option value="all">All</option>
+          <option value="problems">Warnings and errors</option>
+        </select>
+      </div>
+      <div id="ev-list" class="ev-list" role="log" tabindex="0"></div>
+      <p id="ev-count" class="dim small" role="status"></p>
+      <div class="row end">
+        <button type="button" id="ev-folder">Open log folder</button>
+        <button type="button" id="ev-copy">Copy all</button>
+        <span class="grow"></span>
+        <button type="button" id="ev-close" class="primary">Close</button>
+      </div>
+    </dialog>
+
+    <!-- The summary of an import from another program (MobaXterm, mRemoteNG), filled in by main.ts. -->
+    <dialog id="import-dialog">
+      <form id="import-form" method="dialog">
+        <h2 id="import-title"></h2>
+        <p id="import-summary"></p>
+        <p id="import-skipped" class="dim small"></p>
+        <label class="check"><input type="checkbox" id="import-folder" checked /> <span id="import-folder-label"></span></label>
+        <label class="check"><input type="checkbox" id="import-skipdup" checked /> <span id="import-skipdup-label"></span></label>
+        <label class="check" id="import-passwords-row" hidden><input type="checkbox" id="import-passwords" /> <span id="import-passwords-label"></span></label>
+        <p id="import-dups" class="dim small"></p>
+        <p id="import-note" class="dim small"></p>
+        <div class="row end">
+          <button type="button" id="import-cancel">Cancel</button>
+          <button type="submit" id="import-ok" class="primary">Import</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="text-dialog">
+      <h2 id="text-title"></h2>
+      <pre id="text-body" class="ts-text text-body" tabindex="0"></pre>
+      <div class="row end">
+        <button type="button" id="text-close" class="primary">Close</button>
+      </div>
+    </dialog>
+
+    <dialog id="prompt-dialog">
+      <form id="prompt-form" method="dialog">
+        <h2 id="prompt-title"></h2>
+        <p id="prompt-message" class="dim"></p>
+        <div id="prompt-fields"></div>
+        <label class="check" id="prompt-save-row" hidden><input type="checkbox" id="prompt-save" /> <span id="prompt-save-label"></span></label>
+        <div class="row end">
+          <button type="button" id="prompt-cancel">Cancel</button>
+          <button type="submit" class="primary">OK</button>
+        </div>
+      </form>
+    </dialog>
+
+    <div id="palette" hidden>
+      <div class="palette-box" role="dialog" aria-label="Command palette">
+        <input id="palette-input" type="text" autocomplete="off" spellcheck="false" placeholder="Search hosts, tabs, snippets and commands, or type user@host" aria-label="Command palette" role="combobox" aria-expanded="true" aria-controls="palette-list" />
+        <ul id="palette-list" role="listbox"></ul>
+        <p id="palette-empty" class="dim small" hidden>Nothing matches.</p>
+      </div>
+    </div>
+
+    <script type="module" src="./src/main.ts"></script>
+  </body>
+</html>

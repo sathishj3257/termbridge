@@ -1,0 +1,2779 @@
+:root {
+  --bg: #14161b;
+  --panel: #1b1e25;
+  --panel-2: #232731;
+  --line: #2e333f;
+  --text: #d7dae0;
+  --dim: #8b92a1;
+  --accent: #4c9aff;
+  --ok: #3fb950;
+  --warn: #d29922;
+  --bad: #f85149;
+  --on-accent: #08111f;
+  /* The current-tab highlight and the focused-pane outline (Settings -> Tabs): the accent unless a colour was picked (paintTabHighlight). */
+  --hl: var(--accent);
+  --on-hl: var(--on-accent);
+  --macro: #e8890c;
+  color-scheme: dark;
+  /* Toolbar, icon and menu sizes (Settings -> Appearance; bar-size.ts writes these on the page, the values here are Medium / 16 / 13). */
+  --tb-h: 34px;
+  --tb-btn-h: 26px;
+  --tb-pad: 7px;
+  --tb-gap: 2px;
+  --tb-label: 11px;
+  --tab-pad-y: 7px;
+  --icon: 16px;
+  --menu-font: 13px;
+  --menu-hint: 11px;
+}
+
+/* The values above are the Dark scheme. The page sets all of them from the terminal colour scheme (settings.ts paintChrome),
+   on the page and, for a host with colours of its own, on that host's pane. */
+
+* {
+  box-sizing: border-box;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font: 13px/1.4 'Segoe UI', system-ui, sans-serif;
+  overflow: hidden;
+  user-select: none;
+}
+
+#app {
+  display: flex;
+  height: 100%;
+}
+
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 4px 10px;
+  cursor: pointer;
+}
+
+button:hover {
+  border-color: var(--accent);
+}
+
+button.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+  font-weight: 600;
+}
+
+.row {
+  display: flex;
+  gap: 8px;
+  align-items: end;
+}
+
+.row.end {
+  justify-content: flex-end;
+  margin-top: 14px;
+}
+
+.grow {
+  flex: 1;
+  min-width: 0;
+}
+
+.dim {
+  color: var(--dim);
+}
+
+.error {
+  color: var(--bad);
+  min-height: 1.4em;
+  margin: 6px 0 0;
+}
+
+/* Sidebar */
+#sidebar {
+  /* Dragged by its right edge (see the splitter at the end of this file); the limits hold whatever the saved value says. */
+  width: var(--hosts-w, 240px);
+  min-width: 160px;
+  max-width: 50%;
+  flex: none;
+  background: var(--panel);
+  /* A panel with a background of its own (Settings > Panel colours) has its own text colour. */
+  color: var(--text);
+  border-right: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+#sidebar header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 6px 6px 6px 12px;
+  font-weight: 600;
+  border-bottom: 1px solid var(--line);
+  /* Big icons: the buttons drop to a second line rather than push the list wider than its column. */
+  flex-wrap: wrap;
+  min-height: var(--tb-h);
+}
+
+#sidebar header .row {
+  align-items: center;
+  gap: 4px;
+}
+
+#sidebar header button:not(.tool) {
+  min-height: var(--tb-btn-h);
+}
+
+#hosts {
+  list-style: none;
+  margin: 0;
+  padding: 6px;
+  overflow-y: auto;
+  flex: 1;
+}
+
+#hosts ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+#hosts li.host,
+#hosts .folder-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  border-radius: 4px;
+  cursor: default;
+}
+
+#hosts li.host:hover,
+#hosts .folder-row:hover {
+  background: var(--panel-2);
+}
+
+#hosts .folder-row {
+  font-weight: 600;
+}
+
+#hosts .folder-row .count {
+  color: var(--dim);
+  font-weight: 400;
+  font-size: 11px;
+}
+
+#hosts svg {
+  flex: none;
+  color: var(--dim);
+}
+
+#hosts .folder-row svg.folder-icon {
+  color: var(--accent);
+}
+
+#hosts .chev {
+  transition: transform 0.1s;
+}
+
+#hosts li.folder.open > .folder-row .chev {
+  transform: rotate(90deg);
+}
+
+#hosts li.folder:not(.open) > ul {
+  display: none;
+}
+
+/* A host with an open tab gets a small green dot after its name; the icon keeps the host's own colour. */
+#hosts li.host.live .name::after {
+  content: '';
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-left: 6px;
+  border-radius: 50%;
+  background: var(--ok);
+  vertical-align: middle;
+}
+
+/* Drag and drop of a host onto a folder (or the list itself, for the top level). */
+#hosts li.host.dragging,
+#hosts .folder-row.dragging {
+  opacity: 0.45;
+}
+
+#import-skipped:empty,
+#import-dups:empty,
+#import-note:empty {
+  display: none;
+}
+
+#hosts .folder-row.drop-target,
+#hosts.drop-target {
+  outline: 1px solid var(--accent);
+  outline-offset: -1px;
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+}
+
+.tab svg {
+  flex: none;
+}
+
+#host-filter {
+  margin: 6px 6px 0;
+  padding: 4px 8px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+}
+
+#host-filter:focus {
+  outline: 1px solid var(--accent);
+}
+
+#hosts .info {
+  flex: 1;
+  min-width: 0;
+}
+
+#hosts .name,
+#hosts .addr {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#hosts .addr {
+  color: var(--dim);
+  font-size: 11px;
+}
+
+#no-hosts {
+  color: var(--dim);
+  padding: 0 14px;
+  flex: 1;
+}
+
+#sidebar footer {
+  border-top: 1px solid var(--line);
+  padding: 10px 12px;
+  display: grid;
+  gap: 8px;
+}
+
+#sidebar footer .row button {
+  flex: 1;
+}
+
+#x-status {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-size: 12px;
+}
+
+#notice {
+  font-size: 12px;
+  color: var(--dim);
+  min-height: 1.4em;
+}
+
+#toast {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%);
+  max-width: min(640px, 90vw);
+  padding: 8px 14px;
+  background: var(--panel);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font-size: 12px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
+  z-index: 100;
+  pointer-events: none;
+  display: none;
+}
+
+#toast.show {
+  display: block;
+}
+
+/* The hint near the pointer over a link in the terminal text (term-links.ts). */
+.link-tip {
+  position: fixed;
+  z-index: 90;
+  padding: 3px 8px;
+  background: var(--panel);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  font-size: var(--menu-font, 12px);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+.link-tip[hidden] {
+  display: none;
+}
+
+.dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--dim);
+  flex: none;
+}
+
+.dot.connected,
+.dot.running {
+  background: var(--ok);
+}
+
+.dot.connecting,
+.dot.starting {
+  background: var(--warn);
+}
+
+.dot.closed,
+.dot.error,
+.dot.missing {
+  background: var(--bad);
+}
+
+/* Tabs and terminals */
+main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+#tabbar {
+  display: flex;
+  /* A narrow window or a big toolbar: the buttons go on a second row instead of running out of the window. */
+  flex-wrap: wrap;
+  align-items: center;
+  min-height: var(--tb-h);
+  background: var(--panel);
+  border-bottom: 1px solid var(--line);
+  flex: none;
+}
+
+/* "Reopen 5 tabs from last time?" under the tab bar (main window only, until answered). */
+#restore-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  padding: 5px 10px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--line);
+  font-size: 13px;
+}
+
+#restore-bar[hidden] {
+  display: none;
+}
+
+#restore-text {
+  flex: 1;
+  min-width: 0;
+}
+
+#tabs {
+  display: flex;
+  overflow-x: auto;
+  flex: 1 1 0;
+  /* Tabs never get squeezed below this: the toolbar drops to its own row first. The tabs fill the bar's height. */
+  min-width: 120px;
+  align-self: stretch;
+}
+
+#tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--tb-gap);
+  padding: 0 6px;
+  margin-left: auto;
+  flex: 0 1 auto;
+  max-width: 100%;
+}
+
+#toggle-hosts {
+  margin: 0 2px 0 6px;
+  flex: none;
+}
+
+button.tool {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: calc(var(--tb-btn-h) + 2px);
+  min-height: var(--tb-btn-h);
+  padding: 2px var(--tb-pad);
+  background: none;
+  border-color: transparent;
+  color: var(--dim);
+}
+
+/* Every icon in the toolbar, the tabs and the host list is an inline SVG, so a CSS size redraws it sharp at any size. */
+button.tool svg,
+.tab svg,
+#hosts svg {
+  width: var(--icon);
+  height: var(--icon);
+  flex: none;
+}
+
+/* The folder arrow stays smaller than the icons next to it. */
+#hosts svg.chev {
+  width: max(10px, calc(var(--icon) * 0.75));
+  height: max(10px, calc(var(--icon) * 0.75));
+}
+
+/* The text buttons (A- and A+) are as tall as an icon, and grow with it. */
+button.tool .glyph {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--icon);
+  height: var(--icon);
+  font-size: max(13px, calc(var(--icon) * 0.8));
+  font-weight: 600;
+  line-height: 1;
+}
+
+/* "Show a name under each toolbar button": the name goes under the icon. */
+#tools .tl {
+  display: none;
+}
+
+body.tb-labels #tools button.tool {
+  flex-direction: column;
+  gap: 1px;
+  padding-top: 3px;
+  padding-bottom: 3px;
+}
+
+body.tb-labels #tools .tl {
+  display: block;
+  font-size: var(--tb-label);
+  line-height: 1.15;
+  white-space: nowrap;
+}
+
+button.tool:hover {
+  background: var(--panel-2);
+  border-color: var(--line);
+  color: var(--text);
+}
+
+button.tool.on {
+  color: var(--accent);
+}
+
+button:disabled {
+  opacity: 0.4;
+  cursor: default;
+  pointer-events: none;
+}
+
+button:focus-visible {
+  outline: 1px solid var(--accent);
+  outline-offset: 1px;
+}
+
+body.hosts-hidden #sidebar,
+body.fullscreen #sidebar,
+body.fullscreen.fs-hide-tabs #tabbar {
+  display: none;
+}
+
+/* Pop-up menus */
+.menu {
+  position: fixed;
+  z-index: 100;
+  min-width: max(220px, calc(var(--menu-font) * 17));
+  /* A big menu font on a short window: the menu scrolls instead of running off the screen. */
+  max-height: calc(100vh - 8px);
+  overflow-y: auto;
+  padding: 4px;
+  font-size: var(--menu-font);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 45%);
+}
+
+.menu button {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  gap: 8px;
+  padding: 0.3em 0.75em 0.3em 0.3em;
+  background: none;
+  border: none;
+  border-radius: 4px;
+  text-align: left;
+  font-size: inherit;
+}
+
+.menu button:hover {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.menu .mark {
+  width: 1.1em;
+  text-align: center;
+}
+
+.menu .label {
+  flex: 1;
+  white-space: nowrap;
+}
+
+.menu .hint {
+  color: var(--dim);
+  font-size: var(--menu-hint);
+  padding-left: 16px;
+}
+
+.menu button:hover .hint {
+  color: inherit;
+}
+
+.menu hr {
+  border: none;
+  border-top: 1px solid var(--line);
+  margin: 4px 0;
+}
+
+.tab {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: var(--tab-pad-y) 8px var(--tab-pad-y) 12px;
+  border-right: 1px solid var(--line);
+  white-space: nowrap;
+  cursor: default;
+  color: var(--dim);
+}
+
+/* The tab's text (the one span without a class): a long title is cut with an ellipsis instead of stretching the tab. */
+.tab > span:not([class]) {
+  max-width: 260px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tab.active {
+  background: var(--bg);
+  color: var(--text);
+  box-shadow: inset 0 2px 0 var(--accent);
+}
+
+/* Current-tab highlight (Settings -> Tabs). Subtle is the rules above. The host's colour stripe stays on top in every mode; the highlight bar
+   then goes to the bottom edge of the tab. */
+body[data-tab-hl='bold'] .tab,
+body[data-tab-hl='strong'] .tab {
+  opacity: 0.74;
+  color: var(--text);
+}
+
+body[data-tab-hl='bold'] .tab:hover,
+body[data-tab-hl='strong'] .tab:hover,
+body[data-tab-hl='bold'] .tab.shown,
+body[data-tab-hl='strong'] .tab.shown,
+body[data-tab-hl='bold'] .tab.active,
+body[data-tab-hl='strong'] .tab.active {
+  opacity: 1;
+}
+
+body[data-tab-hl='bold'] .tab.active {
+  background: color-mix(in srgb, var(--hl) 20%, var(--bg));
+  color: var(--text);
+  font-weight: 700;
+  box-shadow: inset 0 3px 0 var(--hl);
+}
+
+body[data-tab-hl='bold'] .tab.active.colored {
+  box-shadow: inset 0 3px 0 var(--host-color), inset 0 -3px 0 var(--hl);
+}
+
+body[data-tab-hl='bold'] .tab.shown {
+  background: color-mix(in srgb, var(--hl) 8%, transparent);
+  box-shadow: inset 0 3px 0 color-mix(in srgb, var(--hl) 45%, transparent);
+}
+
+body[data-tab-hl='bold'] .tab.shown.colored {
+  box-shadow: inset 0 3px 0 var(--host-color);
+}
+
+body[data-tab-hl='strong'] .tab.active {
+  background: var(--hl);
+  color: var(--on-hl);
+  font-weight: 700;
+  box-shadow: none;
+}
+
+body[data-tab-hl='strong'] .tab.active button,
+body[data-tab-hl='strong'] .tab.active button:hover {
+  color: var(--on-hl);
+}
+
+body[data-tab-hl='strong'] .tab.active.colored {
+  box-shadow: inset 0 3px 0 var(--host-color), inset 0 4px 0 color-mix(in srgb, var(--on-hl) 55%, transparent);
+}
+
+body[data-tab-hl='strong'] .tab.shown {
+  background: color-mix(in srgb, var(--hl) 14%, transparent);
+  box-shadow: inset 0 3px 0 color-mix(in srgb, var(--hl) 55%, transparent);
+}
+
+body[data-tab-hl='strong'] .tab.shown.colored {
+  box-shadow: inset 0 3px 0 var(--host-color);
+}
+
+/* A tab being handed to another window waits, dimmed, until the move is over. */
+.tab.moving {
+  opacity: 0.55;
+}
+
+body[data-tab-hl] .tab.moving {
+  opacity: 0.55;
+}
+
+/* A detached window (tabs moved out of the main one) has no host list. */
+body.detached #sidebar,
+body.detached #toggle-hosts {
+  display: none;
+}
+
+/* A coloured host: its tab keeps a 2px stripe in the host's colour (same inset shadow as the focus marker, so no layout shift). */
+.tab.colored svg {
+  color: var(--host-color);
+}
+
+.tab.colored,
+.tab.colored.active {
+  box-shadow: inset 0 2px 0 var(--host-color);
+}
+
+.tab.colored.shown {
+  box-shadow: inset 0 2px 0 color-mix(in srgb, var(--host-color) 60%, transparent);
+}
+
+/* Visible in a split cell but not focused: a dimmer version of the focus marker. */
+/* "REC": this tab's output is being saved to a file (the title says which). */
+.tab .rec {
+  color: var(--bad);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+}
+
+.tab .rec::before {
+  content: '';
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-right: 4px;
+  border-radius: 50%;
+  background: currentColor;
+  vertical-align: 1px;
+}
+
+/* "Tab colours…": a small swatch in the tab, in the background colour of that tab, with the tab's text colour as its ring. */
+.tab .tab-colors {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  margin-right: 2px;
+  border: 2px solid var(--text);
+  border-radius: 3px;
+}
+
+.tab .tab-colors[hidden] {
+  display: none;
+}
+
+.tab.shown {
+  color: var(--text);
+  box-shadow: inset 0 2px 0 color-mix(in srgb, var(--accent) 40%, transparent);
+}
+
+.tab button {
+  border: none;
+  background: none;
+  padding: 0 4px;
+  color: var(--dim);
+}
+
+.tab button:hover {
+  color: var(--text);
+}
+
+#terms {
+  flex: 1;
+  position: relative;
+  min-height: 0;
+}
+
+.term {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  background: var(--bg);
+}
+
+.term-wrap {
+  flex: 1;
+  min-width: 0;
+  padding: 4px 0 0 6px;
+}
+
+/* Remote file panel */
+.files {
+  /* One width for every tab, dragged by the right edge: at least 180 px, at most 60 % of the pane. */
+  width: var(--files-w, 300px);
+  min-width: 180px;
+  max-width: 60%;
+  position: relative;
+  /* The columns of the list ask how wide the panel is (@container below), not how wide the window is. */
+  container: files / inline-size;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  background: var(--panel);
+  color: var(--text);
+  border-right: 1px solid var(--line);
+  min-height: 0;
+}
+
+.files-bar {
+  display: flex;
+  gap: 4px;
+  padding: 6px 6px 0;
+}
+
+.files-bar input {
+  flex: 1;
+  min-width: 0;
+  padding: 3px 6px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  font: 12px 'Cascadia Mono', Consolas, monospace;
+}
+
+.files-bar button {
+  padding: 2px 8px;
+}
+
+/* "Follow terminal folder": filled when the panel follows, outlined when it does not, dashed and dim when the shell does not report its folder. */
+.files-bar .follow-btn {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 6px;
+}
+
+.files-bar .follow-btn.on {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent, #fff);
+}
+
+.files-bar .follow-btn.silent {
+  border-style: dashed;
+  background: transparent;
+  color: var(--dim);
+  opacity: 0.7;
+  cursor: default;
+}
+
+/* On its own line under the item count, wrapped when the panel is narrow. */
+.files-note:not(:empty) {
+  display: block;
+  white-space: normal;
+  color: var(--warn, #d9a300);
+}
+
+/* Column headers: click to sort, click again to reverse. Same widths as the cells under them. */
+.files-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+  padding: 0 4px 0 10px;
+  border-top: 1px solid var(--line);
+  font-size: 11px;
+}
+
+.files-head button {
+  padding: 1px 0;
+  border: none;
+  background: none;
+  color: var(--dim);
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.files-head button:hover,
+.files-head button.sorted {
+  color: var(--text);
+}
+
+.files-head .col-name {
+  flex: 1;
+  min-width: 0;
+}
+
+.files-head .col-size,
+.files .size {
+  width: 56px;
+  flex: none;
+  text-align: right;
+}
+
+.files-head .col-mtime,
+.files .mtime {
+  width: 112px;
+  flex: none;
+}
+
+.files .mtime {
+  color: var(--dim);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+/* A narrow panel keeps the name and drops the columns: Modified first, then Size. (The panel's 1 px border is not part of what is measured.) */
+@container files (max-width: 298px) {
+  .files-head .col-mtime,
+  .files .mtime {
+    display: none;
+  }
+}
+
+@container files (max-width: 218px) {
+  .files-head .col-size,
+  .files .size {
+    display: none;
+  }
+}
+
+.files-list {
+  list-style: none;
+  margin: 0;
+  padding: 0 4px;
+  overflow-y: auto;
+  flex: 1;
+}
+
+.files-list li {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 6px;
+  border-radius: 3px;
+  cursor: default;
+}
+
+.files-list li:hover {
+  background: var(--panel-2);
+}
+
+/* A file opened from a terminal link ("Show in file panel"). */
+.files-list li.picked {
+  background: var(--panel-2);
+  outline: 1px solid var(--hl);
+}
+
+.files-list .name {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.files-list li.dir .name {
+  color: var(--accent);
+}
+
+.files-list .size {
+  color: var(--dim);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+/* The row's buttons sit over its right end, only while the pointer is on the row: the columns never move. */
+.files-list .acts {
+  display: none;
+  position: absolute;
+  right: 2px;
+  top: 0;
+  bottom: 0;
+  align-items: center;
+  padding-left: 6px;
+  background: var(--panel-2);
+}
+
+.files-list li:hover .acts {
+  display: flex;
+}
+
+.files-list button {
+  padding: 0 5px;
+  border-color: transparent;
+  background: none;
+}
+
+.files-status {
+  border-top: 1px solid var(--line);
+  padding: 4px 8px;
+  font-size: 11px;
+  color: var(--dim);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-height: 24px;
+}
+
+.term:not(.shown) {
+  visibility: hidden;
+}
+
+/* Split view: shown panes sit in grid cells; the grid gap shows the divider colour. Hidden
+   panes stay absolutely positioned, out of the grid, so their terminals keep receiving output. */
+#terms.grid {
+  display: grid;
+  gap: 1px;
+  background: var(--line);
+}
+
+#terms.split-cols2 {
+  grid-template: 1fr / 1fr 1fr;
+}
+
+#terms.split-rows2 {
+  grid-template: 1fr 1fr / 1fr;
+}
+
+#terms.split-cols3 {
+  grid-template: 1fr / 1fr 1fr 1fr;
+}
+
+#terms.split-grid4 {
+  grid-template: 1fr 1fr / 1fr 1fr;
+}
+
+#terms.grid .term.shown {
+  position: relative;
+  inset: auto;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* More than one pane shown: the focused one is outlined (Settings -> Tabs; off = no outline). */
+#terms.multi .term.active::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  box-shadow: none;
+  pointer-events: none;
+  z-index: 5;
+}
+
+body.pane-outline #terms.multi .term.active::after {
+  box-shadow: inset 0 0 0 2px var(--hl);
+}
+
+.cell-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  min-height: 0;
+  background: var(--bg);
+  color: var(--dim);
+  font-size: 12px;
+}
+
+#empty {
+  padding: 40px 48px;
+  max-width: 760px;
+}
+
+#empty h1 {
+  font-weight: 600;
+  margin: 0 0 4px;
+}
+
+#empty table {
+  border-collapse: collapse;
+  margin: 18px 0;
+}
+
+#empty td {
+  padding: 4px 16px 4px 0;
+  vertical-align: top;
+}
+
+#empty td:last-child {
+  color: var(--dim);
+}
+
+kbd {
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  padding: 0 4px;
+  font: 11px 'Cascadia Mono', Consolas, monospace;
+}
+
+/* Dialogs */
+dialog {
+  background: var(--panel);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 18px 20px;
+  width: 420px;
+  user-select: text;
+}
+
+dialog::backdrop {
+  background: rgb(0 0 0 / 55%);
+}
+
+dialog h3 {
+  margin: 16px 0 0;
+  padding-bottom: 3px;
+  border-bottom: 1px solid var(--line);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--dim);
+}
+
+#settings-dialog {
+  width: 480px;
+  max-height: 92vh;
+}
+
+/* Event log: one row per event, newest at the bottom. */
+#events-dialog {
+  width: 900px;
+  max-width: 94vw;
+}
+
+#events-dialog .row {
+  margin: 8px 0;
+}
+
+.ev-list {
+  height: 52vh;
+  overflow: auto;
+  padding: 4px 0;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  font: 12px 'Cascadia Mono', Consolas, monospace;
+}
+
+.ev {
+  display: grid;
+  grid-template-columns: 152px 48px 78px 1fr;
+  gap: 8px;
+  padding: 1px 8px;
+}
+
+.ev span {
+  overflow-wrap: anywhere;
+}
+
+.ev .t,
+.ev .s {
+  color: var(--dim);
+}
+
+.ev.warn .l,
+.ev.warn .m {
+  color: var(--warn);
+}
+
+.ev.error .l,
+.ev.error .m {
+  color: var(--bad);
+}
+
+/* "MACRO": this tab is recording a macro (orange) or replaying one (accent). Not the red REC of session logging. */
+.tab .macro {
+  color: var(--macro);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  white-space: nowrap;
+}
+
+.tab .macro.play {
+  color: var(--accent);
+}
+
+/* Macros in the snippets dialog: a name, a short summary and the two buttons per row. */
+.mc-title {
+  margin: 12px 0 0;
+  font-size: 13px;
+}
+
+.mc-list {
+  max-height: 120px;
+  margin: 6px 0 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.mc-list li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 0;
+}
+
+.mc-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mc-sum {
+  color: var(--dim);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+/* Snippets: the list on the left, the editor beside it. */
+#snippets-dialog {
+  width: 640px;
+  max-width: 94vw;
+}
+
+.sn-body {
+  display: flex;
+  gap: 14px;
+}
+
+.sn-list {
+  flex: 0 0 180px;
+  height: 290px;
+  margin: 9px 0 0;
+  padding: 3px;
+  overflow-y: auto;
+  list-style: none;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+}
+
+.sn-list button {
+  display: block;
+  width: 100%;
+  padding: 4px 7px;
+  overflow: hidden;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  background: none;
+  color: var(--text);
+  border: 0;
+  border-radius: 3px;
+}
+
+.sn-list button:hover {
+  background: var(--line);
+}
+
+.sn-list button.sel {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.sn-editor {
+  flex: 1;
+  min-width: 0;
+}
+
+.sn-editor textarea {
+  display: block;
+  width: 100%;
+  margin-top: 3px;
+  padding: 5px 7px;
+  resize: vertical;
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  font: 12px 'Cascadia Mono', Consolas, monospace;
+}
+
+#sn-status {
+  min-height: 1.3em;
+  margin: 8px 0 0;
+}
+
+dialog h2 {
+  margin: 0 0 10px;
+  font-size: 15px;
+}
+
+dialog label {
+  display: block;
+  margin-top: 9px;
+  color: var(--dim);
+  font-size: 12px;
+}
+
+dialog input:not([type='checkbox']):not([type='radio']),
+dialog select {
+  display: block;
+  width: 100%;
+  margin-top: 3px;
+  padding: 5px 7px;
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+}
+
+dialog input:focus,
+dialog textarea:focus,
+dialog select:focus {
+  outline: 1px solid var(--accent);
+}
+
+dialog label.check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text);
+  font-size: 13px;
+}
+
+/* Icon picker in the host editor: radio inputs drawn as small icon buttons. */
+.icon-field {
+  margin-top: 9px;
+  font-size: 12px;
+  color: var(--dim);
+}
+
+.icon-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 3px;
+}
+
+dialog label.icon-opt {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin: 0;
+  padding: 5px;
+  background: var(--bg);
+  color: var(--dim);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  cursor: default;
+}
+
+dialog label.icon-opt.auto {
+  padding: 5px 8px 5px 6px;
+  font-size: 12px;
+}
+
+dialog label.icon-opt:hover {
+  color: var(--text);
+}
+
+dialog label.icon-opt:has(input:checked) {
+  color: var(--text);
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 18%, var(--bg));
+}
+
+dialog label.icon-opt:has(input:focus-visible) {
+  outline: 1px solid var(--accent);
+}
+
+/* The radio itself is hidden; the whole button is its label and keyboard focus still reaches it. */
+dialog label.icon-opt input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  pointer-events: none;
+}
+
+.icon-opt svg {
+  display: block;
+}
+
+/* Colour picker: round swatches (radio inputs), the chosen one ringed. */
+.color-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 3px;
+}
+
+dialog label.color-opt {
+  position: relative;
+  display: block;
+  box-sizing: border-box;
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  border-radius: 50%;
+  background: var(--swatch);
+  border: 2px solid transparent;
+  cursor: default;
+}
+
+/* None: an empty outlined circle with a slash. */
+dialog label.color-opt.none {
+  background: linear-gradient(to top right, transparent calc(50% - 1px), var(--dim) 50%, transparent calc(50% + 1px)), var(--bg);
+  border-color: var(--line);
+}
+
+dialog label.color-opt:hover {
+  border-color: var(--dim);
+}
+
+dialog label.color-opt:has(input:checked) {
+  border-color: var(--text);
+  box-shadow: 0 0 0 2px var(--bg), 0 0 0 3px var(--accent);
+}
+
+dialog label.color-opt:has(input:focus-visible) {
+  outline: 1px solid var(--accent);
+  outline-offset: 3px;
+}
+
+dialog label.color-opt input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  pointer-events: none;
+}
+
+/* With a colour chosen, the icon buttons wear it. */
+.icon-choices.tinted .icon-opt:not(.auto) svg {
+  color: var(--host-color);
+}
+
+dialog label.port {
+  width: 84px;
+}
+
+dialog #prompt-message {
+  margin: 0;
+  word-break: break-all;
+}
+
+/* ---------------------------------------------------------------- remote desktops */
+
+.desktop-pane {
+  background: var(--bg);
+}
+
+.desktop {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.desktop-screen {
+  position: absolute;
+  inset: 0;
+}
+
+/* noVNC draws into a canvas it adds here. */
+.desktop-screen > div {
+  width: 100%;
+  height: 100%;
+}
+
+.desktop-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 24px;
+  text-align: center;
+  background: color-mix(in srgb, var(--bg) 92%, transparent);
+}
+
+.desktop-overlay[hidden] {
+  display: none;
+}
+
+.desktop-overlay p {
+  margin: 0;
+  max-width: 560px;
+  white-space: pre-line;
+}
+
+.desktop-overlay .dim:empty {
+  display: none;
+}
+
+/* A settings row that is not a single <label>, e.g. the full-screen shortcut. */
+dialog .field {
+  margin: 10px 0;
+}
+
+dialog .field-label {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--dim);
+  font-size: 12px;
+}
+
+dialog .small {
+  margin: 4px 0 0;
+  font-size: 12px;
+}
+
+dialog #fs-key {
+  cursor: pointer;
+}
+
+dialog #fs-key.recording {
+  border-color: var(--accent);
+}
+
+dialog #fs-key-note.error {
+  color: var(--bad);
+}
+
+/* Find bar: floats at the top-right of a terminal pane */
+.find-bar {
+  position: absolute;
+  top: 6px;
+  right: 18px;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
+}
+
+.find-bar input {
+  width: 170px;
+  padding: 3px 6px;
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+}
+
+.find-bar input:focus {
+  outline: 1px solid var(--accent);
+}
+
+.find-count {
+  min-width: 62px;
+  padding: 0 6px;
+  color: var(--dim);
+  font-size: 12px;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.find-bar button {
+  min-width: 24px;
+  padding: 2px 5px;
+  background: transparent;
+  color: var(--text);
+  border: 1px solid transparent;
+  border-radius: 4px;
+  font-size: 12px;
+}
+
+.find-bar button:hover {
+  background: var(--panel-2);
+}
+
+.find-bar button.on {
+  color: var(--accent);
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+}
+
+#quick-hint {
+  margin: 4px 8px 0;
+  color: var(--accent);
+  font-size: 12px;
+  /* Wraps rather than cutting off the protocol at the end: the sidebar is narrow. */
+  overflow-wrap: anywhere;
+}
+
+/* Timers: the chip in the tab bar and the panel. */
+#timer-chip {
+  flex: none;
+  gap: 5px;
+  max-width: 300px;
+  margin: 0 2px;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+#timer-chip .tc-desc {
+  min-width: 0;
+  max-width: 170px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#timer-chip .tc-more {
+  color: var(--dim);
+}
+
+#timer-chip.ringing,
+.tm-row.ringing {
+  border-color: var(--warn);
+  animation: tm-pulse 1s ease-in-out infinite;
+}
+
+@keyframes tm-pulse {
+  0%,
+  100% {
+    background: color-mix(in srgb, var(--warn) 10%, transparent);
+  }
+  50% {
+    background: color-mix(in srgb, var(--warn) 38%, transparent);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #timer-chip.ringing,
+  .tm-row.ringing {
+    animation: none;
+    background: color-mix(in srgb, var(--warn) 30%, transparent);
+  }
+}
+
+#timers-dialog {
+  width: 720px;
+  max-width: 94vw;
+}
+
+.tm-list {
+  max-height: 340px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.tm-row {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  gap: 4px 10px;
+  align-items: center;
+  margin-bottom: 6px;
+  padding: 6px 8px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+
+.tm-row .tm-desc {
+  grid-column: 1;
+  margin: 0;
+  padding: 2px 5px;
+  background: transparent;
+  border-color: transparent;
+}
+
+.tm-row .tm-desc:hover,
+.tm-row .tm-desc:focus {
+  background: var(--panel);
+  border-color: var(--line);
+}
+
+.tm-time {
+  font: 600 15px 'Cascadia Mono', Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.tm-state {
+  min-width: 70px;
+  color: var(--dim);
+  text-align: right;
+}
+
+.tm-row.running .tm-state {
+  color: var(--ok);
+}
+
+.tm-row.ringing .tm-state {
+  color: var(--warn);
+  font-weight: 600;
+}
+
+.tm-info {
+  grid-column: 1;
+  color: var(--dim);
+  font-size: 12px;
+}
+
+.tm-buttons {
+  grid-column: 2 / 4;
+  display: flex;
+  justify-content: flex-end;
+  gap: 5px;
+}
+
+.tm-buttons button {
+  padding: 2px 8px;
+}
+
+.tm-lengths {
+  grid-column: 1 / 4;
+  display: flex;
+  gap: 8px;
+  align-items: end;
+}
+
+.tm-lengths label {
+  margin-top: 0;
+}
+
+.tm-add {
+  margin-top: 10px;
+  padding-top: 6px;
+  border-top: 1px solid var(--line);
+}
+
+.tm-add details {
+  margin-top: 8px;
+  color: var(--dim);
+  font-size: 12px;
+}
+
+.tm-add .row {
+  margin-top: 8px;
+}
+
+.tm-add .row label {
+  flex: 1;
+  margin-top: 0;
+}
+
+.tm-error {
+  min-height: 1.3em;
+  margin: 6px 0 0;
+  color: var(--bad);
+}
+
+.tm-hint {
+  grid-column: 1 / 4;
+  color: var(--bad);
+  font-size: 12px;
+}
+
+.tm-hint[hidden] {
+  display: none;
+}
+
+#timers-dialog {
+  max-height: 92vh;
+  overflow-y: auto;
+}
+
+.ts-box {
+  margin-top: 8px;
+  padding-top: 6px;
+  border-top: 1px solid var(--line);
+}
+
+.ts-box summary {
+  cursor: pointer;
+  color: var(--dim);
+  font-size: 12px;
+}
+
+.ts-box .row {
+  margin-top: 8px;
+}
+
+.ts-box .row label {
+  flex: 1;
+  margin-top: 0;
+}
+
+.ts-week {
+  align-items: end;
+}
+
+.ts-text {
+  max-height: 260px;
+  margin: 8px 0 0;
+  padding: 8px;
+  overflow: auto;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font: 12px 'Cascadia Mono', Consolas, monospace;
+  white-space: pre;
+  user-select: text;
+}
+
+/* Typing in several tabs: a checkbox in each SSH tab, a coloured outline on the ticked tabs and panes, and a bar with Stop. */
+:root {
+  --multi: #e0a030;
+}
+
+/* ---------------------------------------------------------------- terminal colours and font */
+
+/* Ligatures off: the browser would otherwise join characters such as -> in fonts that have them. */
+.term.no-ligatures .xterm-rows {
+  font-variant-ligatures: none;
+  font-feature-settings: 'liga' 0, 'calt' 0;
+}
+
+/* "Force fixed rows / columns": the terminal keeps its size and the pane scrolls when it does not fit. */
+.term.fixed-size .term-wrap {
+  overflow: auto;
+}
+
+.term.fixed-size .term-wrap > div {
+  width: max-content !important;
+  height: max-content !important;
+}
+
+.look-dialog {
+  width: 560px;
+  max-width: 94vw;
+  max-height: 94vh;
+  overflow: auto;
+}
+
+.look-dialog fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+
+.look-dialog fieldset:disabled {
+  opacity: 0.55;
+}
+
+.swatch-row {
+  align-items: end;
+  margin-top: 6px;
+}
+
+.swatch-row .swatch-label {
+  flex: 1;
+  margin-top: 0;
+}
+
+.swatch-row .blink {
+  flex: none;
+  margin-top: 0;
+  padding-bottom: 6px;
+}
+
+.look-dialog input[type='color'] {
+  width: 100%;
+  height: 28px;
+  padding: 1px 2px;
+  cursor: pointer;
+}
+
+/* The colour box itself: the swatch fills it, with a thin edge so a dark colour shows on a dark dialog. */
+.look-dialog input[type='color']::-webkit-color-swatch-wrapper {
+  padding: 2px;
+}
+
+.look-dialog input[type='color']::-webkit-color-swatch {
+  border: 1px solid var(--dim);
+  border-radius: 2px;
+}
+
+.ansi-row {
+  display: flex;
+  gap: 4px;
+  margin-top: 8px;
+}
+
+.ansi-row input[type='color'] {
+  flex: 1;
+  min-width: 0;
+  margin-top: 0;
+  height: 30px;
+}
+
+.ansi-row input.gap {
+  margin-left: 10px;
+}
+
+.look-preview {
+  margin-top: 12px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  font: 13px/1.35 'Cascadia Mono', Consolas, monospace;
+  white-space: pre;
+  overflow: hidden;
+}
+
+.font-preview {
+  max-height: 9em;
+  min-height: 4em;
+}
+
+.look-preview .cursor {
+  display: inline-block;
+  width: 0.6em;
+}
+
+.look-preview .cursor.blinking {
+  animation: look-blink 1.1s steps(1) infinite;
+}
+
+@keyframes look-blink {
+  50% {
+    opacity: 0;
+  }
+}
+
+.fixed-row {
+  margin-top: 4px;
+}
+
+#multi.on {
+  color: var(--multi);
+}
+
+#multi-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  padding: 4px 10px;
+  background: color-mix(in srgb, var(--multi) 16%, var(--panel));
+  border-bottom: 1px solid var(--multi);
+  font-size: 13px;
+}
+
+#multi-bar[hidden] {
+  display: none;
+}
+
+#multi-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.tab .multi-box {
+  margin: 0;
+  cursor: pointer;
+  accent-color: var(--multi);
+}
+
+.tab.multi-on {
+  outline: 2px solid var(--multi);
+  outline-offset: -2px;
+}
+
+.term.multi-on::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  box-shadow: inset 0 0 0 2px var(--multi);
+  pointer-events: none;
+}
+
+dialog textarea.login-command {
+  display: block;
+  width: 100%;
+  margin-top: 3px;
+  padding: 5px 7px;
+  resize: vertical;
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  font: 12px 'Cascadia Mono', Consolas, monospace;
+}
+
+/* Settings: toolbar size, icon size and menu font side by side. */
+.row.bar-size {
+  align-items: end;
+}
+
+.row.bar-size > label {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Drag handles (splitter.ts): thin strips on the edge of the host list, of the file panel and between panes in split view. */
+.splitter {
+  position: absolute;
+  z-index: 30;
+  touch-action: none;
+  background: transparent;
+  transition: background 0.12s;
+}
+
+.splitter-x {
+  top: 0;
+  bottom: 0;
+  width: 6px;
+  cursor: col-resize;
+}
+
+.splitter-y {
+  left: 0;
+  right: 0;
+  height: 6px;
+  cursor: row-resize;
+}
+
+.splitter:hover,
+.splitter.drag {
+  background: color-mix(in srgb, var(--accent) 60%, transparent);
+}
+
+/* A zero-width strip after the host list, so the handle adds nothing to the list's own size. */
+#hosts-edge {
+  position: relative;
+  width: 0;
+  flex: none;
+  z-index: 30;
+}
+
+#hosts-edge > .splitter-x {
+  left: -3px;
+}
+
+body.hosts-hidden #hosts-edge,
+body.fullscreen #hosts-edge,
+body.detached #hosts-edge {
+  display: none;
+}
+
+.files > .splitter-x {
+  right: -5px;
+}
+
+#terms > .splitter-x {
+  transform: translateX(-3px);
+}
+
+#terms > .splitter-y {
+  transform: translateY(-3px);
+}
+
+/* While dragging, the resize cursor stays whatever the pointer is over, and nothing is selected. */
+body.dragging,
+body.dragging * {
+  user-select: none;
+}
+
+body.dragging-x,
+body.dragging-x * {
+  cursor: col-resize !important;
+}
+
+body.dragging-y,
+body.dragging-y * {
+  cursor: row-resize !important;
+}
+
+/* Settings > Panel colours: a row is the box "same as the window" and the colour box (the dialog's input rules would stretch both). */
+.panel-row {
+  align-items: center;
+  justify-content: space-between;
+}
+
+dialog .panel-row label.check {
+  flex: 1;
+  min-width: 0;
+  margin-top: 4px;
+}
+
+dialog .panel-row input[type='color'] {
+  flex: none;
+  display: block;
+  width: 56px;
+  height: 26px;
+  margin-top: 4px;
+  padding: 1px 2px;
+  cursor: pointer;
+}
+
+dialog .panel-row input[type='color']::-webkit-color-swatch-wrapper {
+  padding: 2px;
+}
+
+dialog .panel-row input[type='color']::-webkit-color-swatch {
+  border: 1px solid var(--dim);
+  border-radius: 2px;
+}
+
+dialog .panel-row input[type='color']:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+/* Dockable panels (dock.ts): the host list and the file panel sit on the left (the default) or the right, or float over the window. */
+#sidebar header {
+  cursor: grab;
+}
+
+#sidebar header button {
+  cursor: pointer;
+}
+
+button.tool.dock-btn {
+  min-width: 22px;
+  min-height: 22px;
+  padding: 0 4px;
+  font-size: 15px;
+  line-height: 1;
+  font-weight: 700;
+}
+
+body.hosts-right #app > main {
+  order: 1;
+}
+
+body.hosts-right #hosts-edge {
+  order: 2;
+}
+
+body.hosts-right #sidebar {
+  order: 3;
+  border-right: none;
+  border-left: 1px solid var(--line);
+}
+
+body.hosts-float #hosts-edge {
+  display: none;
+}
+
+body.hosts-float #sidebar,
+.files.floating {
+  position: fixed;
+  z-index: 40;
+  min-width: 0;
+  max-width: none;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45);
+  overflow: hidden;
+}
+
+.files.right {
+  order: 2;
+  border-right: none;
+  border-left: 1px solid var(--line);
+}
+
+.files.right > .splitter-x {
+  right: auto;
+  left: -5px;
+}
+
+.files.floating > .splitter {
+  display: none;
+}
+
+/* A floating file panel belongs to the active tab: the other tabs' panels wait. */
+.term:not(.active) > .files.floating {
+  display: none;
+}
+
+/* The grip row at the top of a file panel: drag it to move the panel, or use the three dots. */
+.dock-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex: none;
+  padding: 1px 3px 1px 8px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--dim);
+  background: var(--panel-2);
+  border-bottom: 1px solid var(--line);
+  cursor: grab;
+}
+
+.dock-bar button {
+  cursor: pointer;
+}
+
+.float-resize {
+  display: none;
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 16px;
+  height: 16px;
+  z-index: 5;
+  cursor: nwse-resize;
+  touch-action: none;
+  opacity: 0.75;
+  background: linear-gradient(135deg, transparent 0 52%, var(--dim) 52% 62%, transparent 62% 74%, var(--dim) 74% 84%, transparent 84%);
+}
+
+.float-resize:hover,
+.float-resize.drag {
+  opacity: 1;
+}
+
+body.hosts-float #sidebar > .float-resize,
+.files.floating > .float-resize {
+  display: block;
+}
+
+/* While a panel is dragged: the drop zones at the two edges, and an outline where it would float. */
+.dock-zones {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  pointer-events: none;
+}
+
+.dock-zone {
+  position: fixed;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  font-weight: 600;
+  color: var(--accent);
+  border: 2px dashed color-mix(in srgb, var(--accent) 70%, transparent);
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  transition: background 0.1s;
+}
+
+.dock-zone.hot {
+  color: var(--text);
+  border-style: solid;
+  background: color-mix(in srgb, var(--accent) 32%, transparent);
+}
+
+.dock-ghost {
+  position: fixed;
+  box-sizing: border-box;
+  border: 2px dashed var(--accent);
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--panel) 65%, transparent);
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.35);
+}
+
+body.dragging-panel,
+body.dragging-panel * {
+  cursor: grabbing !important;
+}
+
+body.dragging-resize,
+body.dragging-resize * {
+  cursor: nwse-resize !important;
+}
+
+/* Password profiles: the manager's list and the host editor's hint. */
+#profiles-dialog {
+  width: 560px;
+  max-width: 94vw;
+}
+
+.pf-list {
+  height: 220px;
+  margin: 9px 0 0;
+  padding: 3px;
+  overflow-y: auto;
+  list-style: none;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+}
+
+.pf-head,
+.pf-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 4px 7px;
+}
+
+.pf-head {
+  color: var(--dim);
+  font-size: 12px;
+}
+
+.pf-row {
+  background: none;
+  color: var(--text);
+  border: 0;
+  border-radius: 3px;
+  text-align: left;
+}
+
+.pf-row:hover {
+  background: var(--line);
+}
+
+.pf-row.sel {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.pf-name {
+  flex: 1 1 40%;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pf-user {
+  flex: 1 1 30%;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pf-used {
+  flex: 0 0 110px;
+  white-space: nowrap;
+  text-align: right;
+}
+
+#pf-status {
+  min-height: 1.3em;
+  margin: 8px 0 0;
+}
+
+#profile-edit-dialog {
+  width: 380px;
+  max-width: 94vw;
+}
+
+dialog input:disabled:not([type='checkbox']):not([type='radio']),
+dialog select:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  color: var(--dim);
+  background: color-mix(in srgb, var(--panel) 80%, var(--line));
+  border-style: dashed;
+}
+
+.menu.submenu {
+  z-index: 101;
+}
+
+/* Command palette (Ctrl+K): a box at the top centre; the clear layer around it catches a click that closes it. Sizes follow the menu font. */
+#palette {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+}
+
+.palette-box {
+  --palette-row: calc(var(--menu-font) * 2.2);
+  position: absolute;
+  top: 44px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(640px, 94vw);
+  padding: 6px;
+  font-size: var(--menu-font);
+  background: var(--panel);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  box-shadow: 0 12px 36px rgb(0 0 0 / 50%);
+  user-select: none;
+}
+
+#palette-input {
+  width: 100%;
+  padding: 0.5em 0.7em;
+  font-size: calc(var(--menu-font) * 1.15);
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  user-select: text;
+}
+
+#palette-input:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+#palette-list {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+  max-height: calc(var(--palette-row) * 12);
+  overflow-y: auto;
+}
+
+#palette-list:empty {
+  display: none;
+}
+
+#palette-list .row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: var(--palette-row);
+  padding: 0 0.6em 0 0.3em;
+  border-radius: 4px;
+  cursor: default;
+}
+
+#palette-list .row.sel {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+#palette-list .row.disabled {
+  opacity: 0.45;
+}
+
+#palette-list .kind {
+  flex: none;
+  width: 6.6em;
+  text-align: center;
+  font-size: var(--menu-hint);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--dim);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 0.05em 0;
+}
+
+#palette-list .row.sel .kind {
+  color: inherit;
+  border-color: currentColor;
+}
+
+#palette-list .title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#palette-list mark {
+  background: none;
+  color: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+}
+
+#palette-list .hint {
+  flex: none;
+  max-width: 45%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--dim);
+  font-size: var(--menu-hint);
+}
+
+#palette-list .row.sel .hint {
+  color: inherit;
+}
+
+#palette-empty {
+  margin: 8px 6px 4px;
+}
+
+/* "TermBridge 0.25.0 is available" under the tab bar (main window only). */
+#update-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  padding: 5px 10px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--line);
+  font-size: 13px;
+}
+
+#update-bar[hidden] {
+  display: none;
+}
+
+#update-text {
+  flex: 1;
+  min-width: 0;
+}
+
+#text-dialog {
+  width: min(760px, 92vw);
+}
+
+.text-body {
+  max-height: 60vh;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+/* Telnet: the note under the address that says the sign-in is not encrypted. */
+dialog .warn-note {
+  color: var(--bad);
+  margin: 6px 0;
+}
+
+/* Split view, putting a tab in a chosen pane (pane-drag.ts). The handle at the top of a pane shows only while the pointer is in the top strip of that pane
+   (main.ts sets .near-top), so it never covers text the user points at; drag it onto another pane to swap them. Sizes follow the bar-size scale. */
+.pane-handle {
+  position: absolute;
+  top: 4px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 7;
+  display: none;
+  align-items: center;
+  gap: 6px;
+  max-width: 60%;
+  padding: calc(var(--tab-pad-y) * 0.4) 10px;
+  font-size: var(--menu-font);
+  color: var(--text);
+  background: color-mix(in srgb, var(--panel) 94%, transparent);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+  cursor: grab;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.14s;
+  user-select: none;
+}
+
+#terms.grid .term.shown > .pane-handle {
+  display: flex;
+}
+
+#terms.grid .term.shown.near-top > .pane-handle {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+#terms.grid .term.shown.active > .pane-handle {
+  border-color: var(--hl);
+}
+
+.pane-handle-grip {
+  color: var(--dim);
+  letter-spacing: -2px;
+}
+
+.pane-handle-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+body.dragging-pane .pane-handle {
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+
+.tab.pane-dragged {
+  opacity: 0.6;
+}
+
+/* While a tab or handle is dragged: every pane is named, the one under the pointer is lit and says what letting go does. */
+.pane-drop-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  pointer-events: none;
+}
+
+.pane-drop {
+  position: fixed;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 6px;
+  overflow: hidden;
+  text-align: center;
+  color: var(--text);
+  border: 2px dashed color-mix(in srgb, var(--hl) 65%, transparent);
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--hl) 8%, transparent);
+  transition: background 0.1s;
+}
+
+/* The names sit in the upper part of a pane: the chip that follows the pointer is usually in the middle. */
+.pane-drop:not(.edge) {
+  justify-content: flex-start;
+  padding-top: 14%;
+}
+
+.pane-drop-name {
+  font-size: calc(var(--menu-font) + 3px);
+  font-weight: 600;
+}
+
+.pane-drop.edge .pane-drop-name {
+  font-size: var(--menu-font);
+}
+
+.pane-drop-what {
+  font-size: var(--menu-font);
+  color: var(--text);
+}
+
+.pane-drop-what:empty {
+  display: none;
+}
+
+.pane-drop.hot {
+  border-style: solid;
+  background: color-mix(in srgb, var(--hl) 30%, transparent);
+}
+
+.pane-drop.edge.quiet {
+  visibility: hidden;
+}
+
+.pane-drop.off {
+  border-color: var(--line);
+  background: transparent;
+  color: var(--dim);
+}
+
+.pane-drag-chip {
+  position: fixed;
+  z-index: 61;
+  max-width: 280px;
+  padding: 3px 9px;
+  overflow: hidden;
+  font-size: var(--menu-font);
+  color: var(--text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  background: var(--panel-2);
+  border: 1px solid var(--hl);
+  border-radius: 6px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+  pointer-events: none;
+}
+
+body.dragging-pane,
+body.dragging-pane * {
+  cursor: grabbing !important;
+}
+
+/* A missing or blocked helper program: the button under the message in the tab. */
+.helper-bar {
+  position: absolute;
+  right: 14px;
+  bottom: 14px;
+  z-index: 6;
+}
+
+/* Video recording of a tab (0.29.0). Red on purpose: it must be obvious that something is being filmed. */
+.tab .vrec {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 6px;
+  border-radius: 9px;
+  background: #d92d20;
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  font-variant-numeric: tabular-nums;
+}
+
+.tab .vrec::before {
+  content: '';
+}
+
+.tab .vrec::before,
+.vbadge .vdot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #fff;
+  animation: vrec-blink 1.2s steps(2, jump-none) infinite;
+}
+
+.tab .vrec.paused,
+.vbadge.paused {
+  background: #8a6d00;
+}
+
+.tab .vrec.paused::before,
+.vbadge.paused .vdot {
+  animation: none;
+  border-radius: 1px;
+}
+
+.tab .vrec[hidden],
+.vbadge[hidden] {
+  display: none;
+}
+
+@keyframes vrec-blink {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0.25;
+  }
+}
+
+/* The badge in the pane (a Remote Desktop pane is covered by its own window: the tab and the toolbar button show the recording there). */
+.vbadge {
+  position: absolute;
+  top: 8px;
+  right: 14px;
+  z-index: 7;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 4px 3px 9px;
+  border-radius: 12px;
+  background: #d92d20;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
+}
+
+.vbadge .vtime {
+  font-variant-numeric: tabular-nums;
+}
+
+.vbadge button {
+  border: 1px solid rgba(255, 255, 255, 0.7);
+  background: rgba(0, 0, 0, 0.25);
+  color: #fff;
+  border-radius: 9px;
+  padding: 1px 8px;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.vbadge button:hover {
+  background: rgba(0, 0, 0, 0.5);
+}
+
+/* The toolbar button of the current tab: red while that tab is recorded. */
+#record.recording {
+  color: #ff5a4d;
+}
+
+#record.recording .rec-dot {
+  animation: vrec-blink 1.2s steps(2, jump-none) infinite;
+}
+
+/* "Recording saved": a bar over the bottom of the window with Show in folder and Open. Not a dialog: nothing waits for it. */
+.record-saved {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%);
+  z-index: 110;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: min(720px, 94vw);
+  padding: 8px 10px 8px 14px;
+  background: var(--panel);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-left: 4px solid #d92d20;
+  border-radius: 6px;
+  font-size: 13px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
+}
+
+.record-saved[hidden] {
+  display: none;
+}
+
+.record-saved span {
+  min-width: 0;
+}
