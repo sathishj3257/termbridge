@@ -1,0 +1,13 @@
+name: Idea or licence question
+description: Suggest a feature, or ask for a commercial licence
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: "**Issues are public.** Leave out passwords, host names, user names and anything private, also in screenshots and logs."
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like?
+    validations:
+      required: true
